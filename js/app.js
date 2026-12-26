@@ -265,15 +265,15 @@
       t = ok ? `כן, ${bdi(done.san)}! ${sacText()} הערכה: ${ev(r.score)}.`
         : strong ? `${bdi(done.san)} הוא מהלך טוב, אבל יש כאן משהו יפה יותר, עם הקרבה.`
           : same ? `${bdi(done.san)} זה בדיוק מה ששיחקת במשחק. הבריליאנט עדיין מחכה.` : `אחרי ${bdi(done.san)} ההערכה היא ${ev(r.score)}, במקום ${ev(p.before)}.`;
-      panel(`<h2><span class="mark ${r.grade}">${icon}</span>${name}</h2><p>${t}</p>`, ok ? b('proof', 'למה זה עובד', 'main auto') : b('retry', 'ניסיון נוסף', 'main') + b('reveal', 'הצגת הפתרון'));
+      panel(`<h2><span class="mark ${r.grade}">${icon}</span>${name}</h2><p>${t}</p>`, ok ? b('proof', 'למה זה עובד', 'main auto') : b('retry', 'ניסיון נוסף', 'main') + (strong ? '' : b('why', 'למה זה לא טוב?')) + b('reveal', 'הצגת הפתרון'));
       if (ok) auto(3200);
       return;
     }
     t = r.diff <= 5 ? `${bdi(done.san)} ${r.grade === 'great' ? 'הוא המהלך היחיד ששומר על העמדה.' : 'הוא מהלך מדויק לפי המנוע.'}`
       : same ? `${bdi(done.san)} זה בדיוק המהלך ששיחקת במשחק.`
         : ok ? `${bdi(done.san)} שומר על העמדה: ${ev(r.score)}.` : `אחרי ${bdi(done.san)} ההערכה היא ${ev(r.score)}, במקום ${ev(p.before)}.`;
-    panel(`<h2><span class="mark ${r.grade}">${icon}</span>${name}</h2><p>${t}</p>`, b('proof', 'מה קרה במשחק', 'main auto') + (ok ? '' : b('retry', 'ניסיון נוסף')));
-    auto(ok ? 3000 : 5000);
+    panel(`<h2><span class="mark ${r.grade}">${icon}</span>${name}</h2><p>${t}</p>`, b('proof', 'מה קרה במשחק', 'main auto') + (canWhy() ? b('why', 'למה זה לא טוב?') : '') + (ok ? '' : b('retry', 'ניסיון נוסף')));
+    auto(ok ? 3000 : canWhy() ? 7000 : 5000);
   }
   function auto(ms) {
     const run = S.run, x = $('.btn.auto'); if (x) x.style.setProperty('--t', ms + 'ms');
@@ -321,28 +321,49 @@
     return { out, gain, net: steps[steps.length - 1].mat };
   }
   function proofText(steps) {
-    const p = S.p, { out, gain, net } = lostText(steps), end = steps[steps.length - 1];
+    const p = S.v, { out, gain, net } = lostText(steps), end = steps[steps.length - 1];
     if (p.type === 'brilliant') {
       if (Engine.isMate(p.before) && p.before > 0) return `אם היריב לוקח, זה מט כפוי${end.over ? '' : ` ב-${Engine.mateIn(p.before)} מהלכים לכל היותר`}.`;
       if (end.over && end.m.piece && end.san.endsWith('#')) return `אם היריב לוקח, הוא מקבל מט. גם אם הוא לא לוקח, ההערכה היא ${ev(p.before)}, לעומת ${ev(p.alt === null ? p.after : p.alt)} במהלך הבא בתור.`;
       if (p.alt !== null && p.alt < -100 && Math.abs(p.before) <= 60) return `ההקרבה מצילה את העמדה: שוויון בערך (${ev(p.before)}) במקום ${ev(p.alt)} במהלך הבא בתור.`;
-      return `גם אחרי שהיריב לוקח, ${net > 0 ? `יוצאים מזה עם יתרון של ${net} נקודות חומר` : 'היוזמה שווה יותר מהחומר'}. הערכה: ${ev(p.before)}, לעומת ${ev(p.alt === null ? p.after : p.alt)} במהלך הבא בתור.`;
+      return `גם אחרי שהיריב לוקח, ${net > 0 ? `יוצאים מזה עם יתרון של ${net === 1 ? 'נקודת חומר אחת' : net + ' נקודות חומר'}` : 'היוזמה שווה יותר מהחומר'}. הערכה: ${ev(p.before)}, לעומת ${ev(p.alt === null ? p.after : p.alt)} במהלך הבא בתור.`;
     }
     const drop = `הערכה לפני: ${ev(p.before)}, אחרי: ${ev(p.after)}.`;
+    if (end.over && !end.san.endsWith('#')) return `המשחק נגמר בתיקו. ${drop}`;
     if (Engine.isMate(p.after) && p.after < 0) return `המהלך מאפשר מט כפוי ב-${Engine.mateIn(p.after)}. ${drop}`;
     if (Engine.isMate(p.before) && p.before > 0) return `היה לך מט כפוי ב-${Engine.mateIn(p.before)}, והוא נעלם. ${drop}`;
     if (net < 0 && out.length) return `המחיר: ${list(out)}${gain.length ? `, תמורת ${list(gain)}` : ''}. ${drop}`;
+    if (p.soft) return `אין כאן אובדן חומר מיידי, אבל העמדה נחלשת. ${drop}`;
     return p.kind === 'miss' ? `לא איבדת חומר, אבל היתרון הגדול נעלם. ${drop}` : `אין כאן אובדן חומר מיידי, אבל העמדה קורסת. ${drop}`;
   }
 
-  function proof() {
+  // S.v = מה מדגימים עכשיו: החידה עצמה (המהלך מהמשחק), או אותה חידה עם המהלך שנוסה כרגע
+  function demo(v) {
     clearTimers();
     S.state = 'proof'; board.interactive = false;
-    S.steps = buildLine(S.p); S.at = 0;
+    S.v = v; S.pev = {}; S.steps = buildLine(v); S.at = 0;
     playFrom(0);
   }
+  const proof = () => demo(S.p);
+  // יש מה להסביר כשהמהלך שנוסה חלש, ובחידת טעות – רק אם הוא שונה מהמהלך מהמשחק (שמוסבר ממילא)
+  const canWhy = () => !!S.last && !PASS.includes(S.last.r.grade) && (S.p.type === 'brilliant' || S.last.u !== S.p.played.uci);
+  async function why() {
+    if (!canWhy()) return;
+    clearTimers();
+    const p = S.p, { u, san: name, r } = S.last, run = S.run;
+    let pv = r.pv.slice(1);
+    const g = posGame(); g.move(mv(u));
+    if (pv.length < 4 && !g.isGameOver()) { // המנוע החזיר המשך קצר מדי להדגמה
+      board.interactive = false;
+      panel(`<h2>מחפש את התשובה של היריב</h2>`, '');
+      try { const x = await engine().go(g.fen(), Analysis.DEEP); if (x.lines[0] && x.lines[0].pv.length > pv.length) pv = x.lines[0].pv; } catch (e) { /* נשארים עם מה שיש */ }
+      if (!S || S.run !== run) return;
+    }
+    demo({ ...p, type: 'mistake', mine: true, played: { uci: u, san: name }, after: r.score, refute: pv, grade: r.grade,
+      soft: r.diff < 200, kind: p.before >= 200 && r.score > -100 ? 'miss' : 'blunder' });
+  }
   async function evalAt(n) { // הערכה אחרי n צעדים, מהצד של המשתמש
-    const p = S.p;
+    const p = S.v;
     if (n === 0) return p.before;
     if (S.pev[n] !== undefined) return S.pev[n];
     if (n === 1) return (S.pev[1] = p.type === 'brilliant' ? p.before : p.after);
@@ -367,10 +388,10 @@
     if (S && S.run === run) { S.playing = false; proofPanel(); }
   }
   async function stepTo(n, animate, run) {
-    const p = S.p;
+    const p = S.v, gr = p.type === 'brilliant' ? 'brilliant' : p.grade || 'blunder';
     S.at = n;
-    const g = gameAt(n), s = S.steps[n - 1], br = p.type === 'brilliant';
-    show(g, { animate, badge: n === 1 ? { sq: s.to, cls: br ? 'brilliant' : 'blunder', text: br ? '!!' : '??' } : null });
+    const g = gameAt(n), s = S.steps[n - 1];
+    show(g, { animate, badge: n === 1 ? { sq: s.to, cls: gr, text: GRADES[gr][0] } : null });
     if (s && animate) Sound.forMove(s.m, g);
     proofPanel();
     let v; try { v = await evalAt(n); } catch (e) { return; }
@@ -381,10 +402,11 @@
     stepTo(Math.max(0, Math.min(S.steps.length, S.at + d)), d > 0, S.run);
   }
   function proofPanel() {
-    const p = S.p, br = p.type === 'brilliant', end = S.at >= S.steps.length;
-    const line = `<div class="line">${S.steps.map((s, i) => `<button data-step="${i + 1}" class="${i + 1 === S.at ? 'cur' : ''} ${i === 0 ? (br ? 'wow' : 'bad') : ''}">${esc(s.san)}${i === 0 ? (br ? '!!' : '??') : ''}</button>`).join('')}</div>`;
-    panel(`<h2>${br ? `אם היריב לוקח` : `מה ששיחקת במשחק: <bdi>${esc(p.played.san)} (??)</bdi>`}</h2>${end || !S.playing ? `<p>${proofText(S.steps)}</p>` : `<p>${br ? 'כך ההקרבה משתלמת.' : 'כך היריב היה מעניש את המהלך.'}</p>`}${line}`,
-      b('next', 'לחידה הבאה', 'main') + (S.solvedNow ? '' : b('retry', 'ניסיון נוסף')) + (S.solvedNow || S.tries ? b('best', 'המהלך הנכון') : '') + b('free', 'משחק מכאן מול המנוע'),
+    const p = S.v, br = p.type === 'brilliant', mark = br ? '!!' : GRADES[p.grade || 'blunder'][0], end = S.at >= S.steps.length;
+    const line = `<div class="line">${S.steps.map((s, i) => `<button data-step="${i + 1}" class="${i + 1 === S.at ? 'cur' : ''} ${i === 0 ? (br ? 'wow' : 'bad') : ''}">${esc(s.san)}${i === 0 ? mark : ''}</button>`).join('')}</div>`;
+    panel(`<h2>${br ? 'אם היריב לוקח' : p.mine ? `למה ${bdi(p.played.san)} לא טוב` : `מה ששיחקת במשחק: <bdi>${esc(p.played.san)} (??)</bdi>`}</h2>${end || !S.playing ? `<p>${proofText(S.steps)}</p>` : `<p>${br ? 'כך ההקרבה משתלמת.' : p.mine ? 'כך היריב עונה על המהלך הזה.' : 'כך היריב היה מעניש את המהלך.'}</p>`}${line}`,
+      p.mine ? b('retry', 'ניסיון נוסף', 'main') + (S.p.type === 'mistake' ? b('proof', 'מה קרה במשחק') : '') + b('reveal', 'הצגת הפתרון') + b('next', 'לחידה הבאה')
+        : b('next', 'לחידה הבאה', 'main') + (S.solvedNow ? '' : b('retry', 'ניסיון נוסף')) + (canWhy() ? b('why', `למה ${bdi(S.last.san)} לא טוב`) : '') + (S.solvedNow || S.tries ? b('best', 'המהלך הנכון') : '') + b('free', 'משחק מכאן מול המנוע'),
       `<div class="steps">${`<button class="btn" data-a="back" ${S.at ? '' : 'disabled'}>צעד אחורה</button><button class="btn" data-a="replay">נגן מחדש</button><button class="btn" data-a="fwd" ${end ? 'disabled' : ''}>צעד קדימה</button>`}</div>`);
   }
   function showBest() {
@@ -442,7 +464,7 @@
     startScan();
   }
   const ACT = {
-    home: goHome, next: nextPuzzle, hint, reveal, proof, free, undo: undoFree, best: showBest, stop: stopScan,
+    home: goHome, next: nextPuzzle, hint, reveal, proof, why, free, undo: undoFree, best: showBest, stop: stopScan,
     retry: () => solveState(false), replay: () => playFrom(0), back: () => manual(-1), fwd: () => manual(1),
     fav: () => { const id = S.p.id; if (db.fav[id]) delete db.fav[id]; else db.fav[id] = 1; save(); paintFav(); },
     sound: () => { prefs.sound = !prefs.sound; savePrefs(); render(); },

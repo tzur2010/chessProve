@@ -105,3 +105,8 @@ h2{font-size:18px;font-weight:700;margin-bottom:8px}
   .play{--b:calc(100dvh - 68px)}.stage{grid-template:1fr/auto 1fr;gap:12px;padding-inline:8px}.panel{max-width:none;height:var(--b)}
 }
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}.btn.auto::before{display:none}}
+@media(max-height:700px) and (max-width:899px) and (orientation:portrait){
+  .play{--b:min(calc(100vw - 38px),calc(100dvh - 356px))}
+  .panel{gap:6px;padding-bottom:max(8px,env(safe-area-inset-bottom))}.panel .btn{min-height:40px;padding-block:4px;font-size:15px}.acts,.steps{gap:6px}
+  .msg h2{font-size:18px;margin:0}.msg p{font-size:15px;line-height:1.4}.line{margin-top:2px}.line button{padding:2px 6px;font-size:15px}
+}
