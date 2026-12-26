@@ -104,5 +104,5 @@
     return true;
   }
 
-  global.Brilliant = { sacrifices, offeredSquare, judge, bestGain, uci, VAL, LIMIT };
+  global.Brilliant = { sacrifices, offeredSquare, judge, bestGain, see, uci, VAL, LIMIT };
 })(typeof window !== 'undefined' ? window : globalThis);

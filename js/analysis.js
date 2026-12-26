@@ -77,7 +77,7 @@
     const base = (i) => ({
       id: meta.url.split('/').pop() + ':' + i, fen: fens[i], ply: i, meta,
       clock: meta.tc === 'daily' ? null : clocks[i] || null,
-      prevFen: i ? fens[i - 1] : null, prevUci: i ? moves[i - 1].uci : null, played: moves[i],
+      prevFen: i ? fens[i - 1] : null, prevUci: i ? moves[i - 1].uci : null, played: moves[i], prev: i ? ev[i - 1] : null,
     });
 
     const checkMistake = async (i) => {
@@ -86,6 +86,9 @@
       const before = a.score, after = -b.score;
       const kind = critical(before, after);
       if (!kind || a.best === moves[i].uci) return;
+      // חידה רק כשגם בשיטה של Chess.com זו לפחות "טעות"
+      const cls = global.Classify.byLoss({ before, after, rating: meta.myRating });
+      if (cls.loss < 0.10) return;
       emit({ type: 'puzzle', puzzle: { ...base(i), type: 'mistake', kind, before, after, best: a.best,
         lines: a.lines.map((l) => ({ uci: l.pv[0], score: l.score, pv: l.pv.slice(0, 8) })), refute: b.lines[0] ? b.lines[0].pv.slice(0, 8) : [] } });
     };
@@ -159,37 +162,50 @@
     return { finished: me.on, failed };
   }
 
-  // ---- דירוג המהלך שנבחר בחידה (סעיף 4.3 באפיון + בריליאנט) ----
-  async function grade(eng, p, uciMove) {
+  // ---- דירוג המהלך שנבחר בחידה, לפי שיטת הסיווג של Chess.com (classify.js) ----
+  // ההערכה לפני מהלך היריב, מהצד של השחקן; דרושה כדי לדעת אם היריב טעה והיה מה לפספס
+  async function prevEval(eng, p) {
+    if (p.prev === undefined) p.prev = p.prevFen ? -(await eng.go(p.prevFen, HUNT)).score : null;
+    return p.prev;
+  }
+  async function grade(eng, p, uciMove, depth = DEEP) {
+    const C = global.Classify, rating = p.meta.myRating;
     const best = p.lines[0], isBest = uciMove === best.uci;
     let mine, top, pv;
     if (isBest) { mine = top = best.score; pv = best.pv; } else {
       // אותו חיפוש לשני המהלכים – השוואה הוגנת
-      const r = await eng.go(p.fen, { ...DEEP, multipv: 2, searchmoves: [uciMove, best.uci] });
-      const a = r.lines.find((l) => l.pv[0] === uciMove), b = r.lines.find((l) => l.pv[0] === best.uci);
+      const r = await eng.go(p.fen, { ...depth, multipv: 2, fresh: true, searchmoves: [uciMove, best.uci] });
+      let a = r.lines.find((l) => l.pv[0] === uciMove);
+      const b = r.lines.find((l) => l.pv[0] === best.uci) || best;
+      // כשיש מט מיידי המנוע עוצר לפעמים אחרי שורה אחת
+      if (!a) a = (await eng.go(p.fen, { ...depth, searchmoves: [uciMove] })).lines[0];
       mine = a.score; top = Math.max(a.score, b.score); pv = a.pv;
     }
     const diff = clamp(top) - clamp(mine);
     const other = p.lines.find((l) => l.uci !== uciMove);
-    const alt = isBest ? (other ? other.score : null) : top === mine && !isBest ? best.score : top;
-    let g;
-    if (diff <= 5) { // עד 0.05 פיון זה רעש חישוב, לא הבדל אמיתי
-      g = 'best';
-      const only = alt !== null && clamp(mine) - clamp(alt) >= 150 && ((mine >= -50 && alt < -100) || (mine >= 150 && alt < 100));
-      if (only) g = 'great';
-    } else if (diff <= 50) g = 'good';
-    else if (diff <= 100) g = 'inaccuracy';
-    else if (diff <= 200) g = 'mistake';
-    else g = 'blunder';
-    // יתרון מכריע שנשאר מכריע אינו טעות
-    if (mine >= WON && (g === 'mistake' || g === 'blunder')) g = 'inaccuracy';
+    const alt = isBest ? (other ? other.score : null) : top === mine ? best.score : top;
+    let { grade: g, loss } = C.byLoss({ before: top, after: mine, prev: await prevEval(eng, p), rating });
+    let idea = null;
+    const equal = top - mine <= C.RULES.bestCp;
     if (p.type === 'brilliant' && uciMove === p.best) g = 'brilliant';
     else if (diff <= Brilliant.LIMIT.slack) {
       const sac = (await logic('sacrifices', p.fen)).find((s) => s.uci === uciMove);
       if (sac && Brilliant.judge({ score: mine, best: top, alt: other ? other.score : null })) g = 'brilliant';
     }
-    return { grade: g, score: mine, diff, pv };
+    if (g !== 'brilliant' && equal) {
+      g = C.isGreat({ score: mine, alt, rating, recapture: C.plain(p.fen, uciMove, p.prevUci).recapture }) ? 'great' : 'best';
+    }
+    if ((g === 'good' || g === 'inaccuracy') && (idea = C.trickIdea(p.fen, uciMove, best.uci, p.prevUci))) {
+      const after = new global.Chess(p.fen); after.move(mv(uciMove));
+      const r = await eng.go(after.fen(), { ...MID, multipv: 4, fresh: true });
+      if (C.hardToAnswer(p.fen, uciMove, r.lines, after.moves().length, rating)) g = 'tricky'; else idea = null;
+    }
+    return { grade: g, score: mine, diff, loss, pv, idea };
+  }
+  // הסיווג של המהלך ששוחק במשחק
+  async function gradePlayed(eng, p) {
+    return global.Classify.byLoss({ before: p.before, after: p.after, prev: await prevEval(eng, p), rating: p.meta.myRating }).grade;
   }
 
-  global.Analysis = { GameQueue, scanGames, stopScan, analyzeGame, hunt, verifyBrilliant, grade, critical, logic, mv, clamp, DEEP, HUNT, FAST };
+  global.Analysis = { GameQueue, scanGames, stopScan, analyzeGame, hunt, verifyBrilliant, grade, gradePlayed, prevEval, critical, logic, mv, clamp, DEEP, MID, HUNT, FAST };
 })(window);

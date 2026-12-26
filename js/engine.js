@@ -56,6 +56,7 @@
         if (this.dead) throw new Error('engine');
         return new Promise((resolve, reject) => {
           this.job = { lines: [], resolve, reject };
+          if (o.fresh) this.w.postMessage('ucinewgame'); // מנקה זיכרון חיפוש, לתוצאה עקבית
           this.w.postMessage('setoption name MultiPV value ' + (o.multipv || 1));
           this.w.postMessage('position fen ' + fen);
           let c = 'go';

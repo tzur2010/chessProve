@@ -4,6 +4,7 @@
   const BASE = 'https://api.chess.com/pub/player/';
   const DRAWS = ['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient'];
 
+  const fail = (code) => Object.assign(new Error(code), { code }); // הנוסח עצמו ב-i18n.js
   async function get(url) {
     // Chess.com מחזיר לפעמים שגיאה רגעית; מנסים שוב אחרי המתנה קצרה
     let r = null;
@@ -11,10 +12,10 @@
       if (wait) await new Promise((f) => setTimeout(f, wait));
       try { r = await fetch(url); if (r.ok || r.status === 404) break; } catch (e) { r = null; }
     }
-    if (!r) { throw new Error('אין חיבור ל-Chess.com. כדאי לבדוק את האינטרנט ולנסות שוב.'); }
-    if (r.status === 404) throw new Error('לא נמצא שחקן בשם הזה ב-Chess.com.');
-    if (r.status === 429) throw new Error('Chess.com מבקש להאט. אפשר לנסות שוב בעוד דקה.');
-    if (!r.ok) throw new Error('Chess.com החזיר שגיאה (' + r.status + ').');
+    if (!r) { throw fail('offline'); }
+    if (r.status === 404) throw fail('nouser');
+    if (r.status === 429) throw fail('slow');
+    if (!r.ok) throw fail('server');
     return r.json();
   }
 

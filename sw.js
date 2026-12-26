@@ -1,7 +1,7 @@
 // עבודה בלי אינטרנט: קודם רשת, ואם אין – מהמטמון. להעלות את המספר בכל עדכון.
-const CACHE = 'chessprove-v2';
+const CACHE = 'chessprove-v4';
 const FILES = ['./', 'index.html', 'style.css', 'manifest.json', 'icon.svg', 'engine/stockfish-19-lite-single.js', 'engine/stockfish-19-lite-single.wasm',
-  ...['chess', 'engine', 'brilliant', 'chesscom', 'analysis', 'sound', 'board', 'app', 'logic-worker'].map((f) => `js/${f}.js`)];
+  ...['i18n', 'chess', 'engine', 'brilliant', 'classify', 'chesscom', 'analysis', 'sound', 'board', 'app', 'logic-worker'].map((f) => `js/${f}.js`)];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('chessprove-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {

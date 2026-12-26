@@ -232,7 +232,7 @@
       return new Promise((resolve) => {
         const wrap = document.createElement('div');
         wrap.className = 'modal-back';
-        wrap.innerHTML = `<div class="modal promo"><div class="modal-title">הכתרה – בחרו כלי</div><div class="promo-row">${['q', 'r', 'b', 'n']
+        wrap.innerHTML = `<div class="modal promo"><div class="modal-title">${global.I18N.t.promo}</div><div class="promo-row">${['q', 'r', 'b', 'n']
           .map((t) => `<button data-t="${t}">${pieceSvg(color === 'w' ? t.toUpperCase() : t)}</button>`).join('')}</div></div>`;
         wrap.addEventListener('click', (e) => {
           const b = e.target.closest('button');
