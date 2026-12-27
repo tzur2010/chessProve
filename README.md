@@ -48,6 +48,9 @@
 ## בדיקת גדלי מסך
 במסוף של `tests/index.html`: `await LAYOUT()` עובר על כל המסכים ב-11 גדלים ובשתי השפות.
 
+## ניהול
+`admin.html`: כניסות וחוות דעת. רק החשבון שה-UID שלו רשום ב-`firestore.rules` (`admin`) יכול לקרוא ולמחוק חוות דעת.
+
 ## עדכון גרסה
 האתר עצמו: https://chessprove-puzzles.vercel.app (Vercel, פרויקט `chessprove-puzzles`). אחרי `git push` צריך פריסה חדשה שם: היא מורידה את `main` מכאן. הכתובת הישנה ב-github.io רק מעבירה לחדשה.
 

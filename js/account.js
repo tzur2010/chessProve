@@ -89,12 +89,36 @@
   async function reset(email) {
     if (live) { try { await auth('sendOobCode', { requestType: 'PASSWORD_RESET', email, locale: global.I18N.lang }); } catch (e) { if (e.code !== 'login') throw e; } } else if (!test) throw fail('closed');
   }
-  // הודעה מטופס יצירת הקשר. אפשר רק לשלוח; קוראים במסוף של Firebase, באוסף contact
+  // הודעה מטופס יצירת הקשר. כולם יכולים רק לשלוח; קוראים בעמוד הניהול admin.html
   async function contact(text, email) {
     if (!live) return;
     const root = `projects/${C.projectId}/databases/(default)/documents`;
     await call(`https://firestore.googleapis.com/v1/${root}:commit`, post({ writes: [{ update: { name: `${root}/contact/${[...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, '0')).join('')}`, fields: { text: { stringValue: text }, email: { stringValue: email } } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }] }));
   }
+  // ---------- ניהול (admin.html). השרת מרשה את זה רק לחשבון שרשום ב-firestore.rules ----------
+  const admin = (() => {
+    const base = 'https://firestore.googleapis.com/v1/';
+    const ask = async (path, o) => {
+      try { return await call(base + path, { ...o, headers: { Authorization: 'Bearer ' + await token() } }); } catch (e) { throw e.status === 403 ? fail('denied') : e; }
+    };
+    async function all(coll) {
+      const out = []; let page = '';
+      do {
+        const j = await ask(`projects/${C.projectId}/databases/(default)/documents/${coll}?pageSize=300${page && '&pageToken=' + encodeURIComponent(page)}`);
+        out.push(...(j.documents || [])); page = j.nextPageToken || '';
+      } while (page);
+      return out;
+    }
+    const n = (f) => +((f && f.integerValue) || 0);
+    return {
+      stats: async () => (await all('stats')).map((d) => ({ id: d.name.split('/').pop(), v: n(d.fields.v), u: n(d.fields.u), s: n(d.fields.s) })).sort((a, b) => (a.id < b.id ? 1 : -1)),
+      inbox: async () => (await all('contact')).map((d) => {
+        const f = d.fields || {}, t = f.text ? f.text.stringValue : '', m = /^(★*)☆*(?: |$)/.exec(t), r = m && /^[★☆]{5}/.test(t);
+        return { name: d.name, stars: r ? m[1].length : 0, text: r ? t.slice(5).trim() : t, email: f.email ? f.email.stringValue : '', at: f.at ? Date.parse(f.at.timestampValue) : 0 };
+      }).sort((a, b) => b.at - a.at),
+      remove: (name) => ask(name, { method: 'DELETE' }),
+    };
+  })();
   function signOut() { me = tok = null; keep(); }
   async function remove() {
     if (live) {
@@ -134,5 +158,5 @@
   }
   const checkout = () => { if (!C.checkoutUrl || !me) return ''; const u = new URL(C.checkoutUrl); u.searchParams.set('client_reference_id', me.uid); return u.href; };
 
-  global.Account = { get me() { return me; }, live, test, free, LIMIT, signUp, signIn, reset, signOut, remove, contact, setChess, refresh, premium, left, can, use, checkout };
+  global.Account = { get me() { return me; }, live, test, free, LIMIT, signUp, signIn, reset, signOut, remove, contact, admin, setChess, refresh, premium, left, can, use, checkout };
 })(window);
