@@ -73,6 +73,8 @@
   const isLegal = (v) => v === 'privacy' || v === 'terms' || v === 'contact';
   function paintNav() {
     if (isLegal(location.hash.slice(1)) && !isLegal(view)) history.replaceState(null, '', location.pathname + location.search);
+    // מסך פנימי מקבל צעד בהיסטוריה, כדי ש"אחורה" בטלפון יחזור לבית ולא יצא מהאתר
+    if (view !== 'home' && !isLegal(view) && !(history.state && history.state.cp)) history.pushState({ cp: 1 }, '');
     const cur = view === 'play' ? S.mode : view === 'home' ? 'home' : '';
     const link = (id, t, c) => `<button class="nl ${c || ''}" data-nav="${id}" ${cur === id ? 'aria-current="page"' : ''}>${t}</button>`;
     const [long, short, code] = T.other;
@@ -88,7 +90,7 @@
     if (id !== 'home' && pool(id).length) return openMode(id);
     goHome();
   }
-  function go(v) { clearTimers(); S = null; view = v; note = ''; render(); window.scrollTo(0, 0); const f = $('input'); if (f) f.focus(); }
+  function go(v) { clearTimers(); S = null; view = v; note = ''; render(); window.scrollTo(0, 0); const f = $('.field'); if (f && matchMedia('(pointer:fine)').matches) f.focus(); }
   function switchLang() {
     prefs.lang = I18N.lang === 'he' ? 'en' : 'he'; savePrefs(); setLang(prefs.lang); note = '';
     if (view !== 'play') return render();
@@ -737,6 +739,7 @@
     return false;
   }
   window.addEventListener('hashchange', fromHash);
+  window.addEventListener('popstate', () => { if (!isLegal(location.hash.slice(1)) && view !== 'home') goHome(); });
   if (!fromHash()) render();
   // ברקע: מעדכנים מהשרת פרימיום, מכסה ושם משתמש
   function sync() {

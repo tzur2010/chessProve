@@ -1,0 +1,56 @@
+// בדיקת פריסה: כל המסכים בכל גודל מכשיר, בשתי השפות. שימוש במסוף של tests/index.html: await LAYOUT()
+// משתמש בחשבון מדומה ב-localStorage של localhost בלבד, ומחזיר את מה שהיה שם
+window.SIZES = [[320, 568], [360, 640], [375, 667], [390, 844], [412, 915], [667, 375], [844, 390], [768, 1024], [1024, 768], [1366, 768], [1920, 1080]];
+window.LAYOUT = async (only) => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)), out = new Set(), saved = { ...localStorage };
+  const meta = { color: 'w', myRating: 1512, oppRating: 1498, opp: 'averylongopponentname_2000', result: 'loss', tc: 'rapid', control: '900+10', url: 'https://www.chess.com/game/live/1', end: 1766000000 };
+  const p = { id: 'x1', type: 'mistake', kind: 'blunder', grade: 'blunder', clock: '0:04:31', fen: 'rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5', ply: 8, prevFen: null, prevUci: null, prev: null, played: { san: 'h3', uci: 'h2h3' }, best: 'f3e5', before: 219, after: 60, alt: 60, refute: ['g4f3', 'd1f3'], lines: [{ uci: 'f3e5', score: 219, pv: ['f3e5'] }], accept: ['g4d1', 'c4f7', 'e8e7', 'c3d5'], meta };
+  const db = { puzzles: { x1: p, x2: { ...p, id: 'x2', type: 'brilliant', kind: 'brilliant', sac: { uci: 'f3e5', piece: 'q' } } }, done: { a: 1 }, res: { x1: { solved: true, firstTry: true } }, fav: { x1: 1 }, played: { a: { id: 'a', san: 'Nxe5', move: 23, meta } }, kpi: { sessions: [], first: [] } };
+  const check = (w, name) => {
+    const d = w.document, W = w.innerWidth, H = w.innerHeight, say = (t) => out.add(`${W}x${H} ${w.I18N.lang} ${name}: ${t}`);
+    const tag = (e) => `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}${e.dataset.a ? '[' + e.dataset.a + ']' : ''}.${String(e.className.baseVal ?? e.className).split(' ')[0]} "${(e.textContent || '').trim().slice(0, 18)}"`;
+    if (d.documentElement.scrollWidth > W + 1) say(`page wider by ${d.documentElement.scrollWidth - W}`);
+    const play = d.querySelector('.play');
+    for (const e of d.querySelectorAll('button,a,input:not([type=checkbox]),textarea,h1,h2,p,.boardwrap')) {
+      const r = e.getBoundingClientRect(); if (!r.width || e.closest('details:not([open])') && e.tagName !== 'SUMMARY') continue;
+      if (r.left < -1 || r.right > W + 1) say(`out of screen ${tag(e)} ${r.left | 0}..${r.right | 0}`);
+      if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth && !['P', 'A', 'H1', 'H2'].includes(e.tagName) && w.getComputedStyle(e).overflow !== 'visible' && !e.matches('.boardwrap')) say(`text cut ${tag(e)}`);
+      if (e.matches('button') && (r.height < 32 || r.width < 32)) say(`small target ${tag(e)} ${r.width | 0}x${r.height | 0}`);
+      if (e.matches('input,textarea') && parseFloat(w.getComputedStyle(e).fontSize) < 16) say(`iOS will zoom ${tag(e)}`);
+      if (e.matches('input,textarea')) { const c = w.getComputedStyle(e).color.match(/\d+/g); if (+c[0] < 150) say(`dark text ${tag(e)}`); }
+    }
+    if (play) {
+      const b = d.querySelector('.board').getBoundingClientRect(), a = [...d.querySelectorAll('.panel .btn')].map((x) => x.getBoundingClientRect().bottom), end = Math.max(...a), m = d.querySelector('.msg');
+      if (b.width < Math.min(W, H) * .6 && b.width < 420) say(`small board ${b.width | 0}`);
+      if (Math.abs(b.width - b.height) > 1) say(`board not square ${b.width | 0}x${b.height | 0}`);
+      if (end > H + 1) say(`${getComputedStyle(play).overflow === 'hidden' ? 'BUTTONS CUT' : 'needs scroll'} by ${(end - H) | 0}`);
+      if (m.scrollHeight > m.clientHeight + 2) say(`text scrolls inside: ${m.clientHeight} of ${m.scrollHeight}`);
+    }
+  };
+  const run = async ([W, H], lang) => {
+    const f = document.createElement('iframe'); f.style.cssText = `width:${W}px;height:${H}px;border:0;position:fixed;left:0;top:0;opacity:.01`;
+    document.body.append(f);
+    // בלי רשת: מחליפים את fetch מיד כשהעמוד מתחיל להיטען, לפני שהקוד שלו רץ
+    const load = () => new Promise((r) => { f.onload = r; f.src = 'index.html?t=' + Math.random(); const t = setInterval(() => { const w = f.contentWindow; if (w && w.location.href !== 'about:blank' && !w.cut) { w.cut = 1; w.fetch = () => Promise.reject(new TypeError('offline')); clearInterval(t); } }, 1); });
+    const w = () => f.contentWindow, q = (s) => w().document.querySelector(s), c = async (s, ms) => { const e = q(s); if (!e) { out.add(`${W}x${H} ${lang}: missing ${s}`); return; } e.click(); await wait(ms || 60); };
+    await load(); await wait(150); check(w(), 'home');
+    await c('.nav [data-nav=account]'); check(w(), 'home/account');
+    for (const h of ['privacy', 'terms', 'contact']) { w().location.hash = h; await wait(80); check(w(), h); }
+    await c('.nav [data-nav=home]');
+    if (q('[data-go=signup]')) { await c('[data-go=signup]'); check(w(), 'signup'); await c('.nav [data-nav=home]'); await c('[data-mode=sample]', 400); } else await c('[data-mode=mistake]', 400);
+    check(w(), 'puzzle');
+    await c('[data-a=hint]'); check(w(), 'hint');
+    await c('[data-a=reveal]', 300); check(w(), 'solution');
+    await c('[data-a=proof]', 500); check(w(), 'proof');
+    f.remove();
+  };
+  try {
+    for (const signed of [false, true]) for (const lang of ['he', 'en']) {
+      localStorage.clear(); localStorage.setItem('chessprove:prefs', JSON.stringify({ user: signed ? 'erik' : '', lang, sound: false }));
+      if (signed) { localStorage.setItem('chessprove:session', JSON.stringify({ uid: 'u', email: 'someone.with.long.name@example.com', chess: 'erik', until: 0, refresh: 'x', usage: null })); localStorage.setItem('chessprove:u:erik', JSON.stringify(db)); }
+      const list = only || SIZES;
+      for (let i = 0; i < list.length; i += 3) await Promise.all(list.slice(i, i + 3).map((s) => run(s, lang)));
+    }
+  } finally { localStorage.clear(); for (const k in saved) localStorage.setItem(k, saved[k]); }
+  return out.size ? [...out].join('\n') : 'ALL OK';
+};

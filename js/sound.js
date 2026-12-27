@@ -28,6 +28,8 @@
     src.connect(f).connect(g).connect(a.destination); src.start();
   }
   const on = () => !global.Settings || global.Settings.get().sound !== false;
+  // בטלפון מותר להפעיל שמע רק מתוך נגיעה שהסתיימה, ולא מתוך תחילת הגרירה
+  ['touchend', 'click'].forEach((e) => document.addEventListener(e, () => { if (on()) ac(); }, { passive: true }));
   global.Sound = {
     move() { if (on()) knock(1400, 1.6); },
     capture() { if (on()) { knock(900, 2.2); knock(1800, 0.8); } },

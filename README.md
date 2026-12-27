@@ -45,6 +45,9 @@
 
 הניתוח רץ בדפדפן, ולכן מי שמבין בתכנות יכול לעקוף את המגבלה אצל עצמו. בדיקה: `await FAKE()` במסוף של `tests/index.html`.
 
+## בדיקת גדלי מסך
+במסוף של `tests/index.html`: `await LAYOUT()` עובר על כל המסכים ב-11 גדלים ובשתי השפות.
+
 ## עדכון גרסה
 האתר עצמו: https://chessprove-puzzles.vercel.app (Vercel, פרויקט `chessprove-puzzles`). אחרי `git push` צריך פריסה חדשה שם: היא מורידה את `main` מכאן. הכתובת הישנה ב-github.io רק מעבירה לחדשה.
 

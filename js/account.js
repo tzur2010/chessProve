@@ -93,7 +93,7 @@
   async function contact(text, email) {
     if (!live) return;
     const root = `projects/${C.projectId}/databases/(default)/documents`;
-    await call(`https://firestore.googleapis.com/v1/${root}:commit`, post({ writes: [{ update: { name: `${root}/contact/${crypto.randomUUID()}`, fields: { text: { stringValue: text }, email: { stringValue: email } } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }] }));
+    await call(`https://firestore.googleapis.com/v1/${root}:commit`, post({ writes: [{ update: { name: `${root}/contact/${[...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, '0')).join('')}`, fields: { text: { stringValue: text }, email: { stringValue: email } } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }] }));
   }
   function signOut() { me = tok = null; keep(); }
   async function remove() {
