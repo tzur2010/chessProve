@@ -1,7 +1,7 @@
 # chessProve
 
-אפליקציית ווב (PWA) בעברית שהופכת טעויות מהמשחקים שלך ב-Chess.com לחידות, כולל "מצא את הבריליאנט".
-אין שרת ואין התקנה: הכול רץ בדפדפן, וההתקדמות נשמרת במכשיר (localStorage).
+אפליקציית ווב (PWA) בעברית שהופכת טעויות מהמשחקים הציבוריים שלך ב-Chess.com לחידות, כולל "מצא את הבריליאנט". פרויקט עצמאי, לא קשור ל-Chess.com ולא באישורה.
+הניתוח רץ בדפדפן וההתקדמות נשמרת במכשיר. בשרת נשמרים רק החשבון והמכסה היומית. מה שנשמר מתואר ב-`js/legal.js`, וחייבים לעדכן אותו בכל שינוי.
 
 ## הפעלה מקומית
 `powershell -ExecutionPolicy Bypass -File tools\serve.ps1` ואז http://localhost:8792 . בדיקות האלגוריתם: http://localhost:8792/tests/index.html
@@ -9,7 +9,7 @@
 ## קבצים
 - `js/analysis.js` – סריקת משחקים, הגדרת "טעות קריטית", דירוג מהלכים. כל הספים בראש הקובץ.
 - `js/brilliant.js` – זיהוי הקרבות (שלב חומרי) וכללי הבריליאנט (`LIMIT`).
-- `js/chesscom.js` – משיכת משחקים ופענוח PGN. `js/engine.js` – עטיפת Stockfish.
+- `js/chesscom.js` – משיכת משחקים ופענוח PGN. `js/engine.js` – עטיפת Stockfish. `js/legal.js` – פרטיות ותנאי שימוש.
 - `js/app.js` – מסכים ומצב. `js/board.js`, `js/chess.js`, `js/sound.js` – הועתקו מ"אקדמיית שחמט".
 
 ## מתי מהלך הוא בריליאנט
@@ -28,7 +28,12 @@
 ## שפות
 כל הטקסטים ב-`js/i18n.js`, באנגלית ובעברית. ברירת המחדל אנגלית; אם אזור הזמן של המכשיר הוא ישראל, או שהדפדפן בעברית, ברירת המחדל עברית. בחירה ידנית בסרגל נשמרת וגוברת על הזיהוי. לא נשלחת כתובת IP לשום שירות.
 
+## כמה נכנסו
+`js/stats.js` סופר בכל יום (UTC) כניסות `v`, מכשירים `u` והרשמות `s`, בלי פרטים מזהים. צפייה: https://firestore.googleapis.com/v1/projects/chessprove/databases/(default)/documents/stats . כדי שמכשיר לא ייספר, פותחים בו פעם אחת את האתר עם `?nocount`.
+
 ## חשבונות, מכסה ופרימיום
+**כרגע הכול חינמי ובלי מכסה** (`free: true` ב-`js/config.js`). מה שכתוב כאן על מכסה ופרימיום חל רק אם מכבים את זה, ואז צריך לעדכן גם את `js/legal.js`.
+
 השרת: פרויקט Firebase בשם `chessprove` (נוצר 2026-12-27, תוכנית חינמית, אירופה). גם localhost מחובר אליו; ל"מצב בדיקה" מקומי מרוקנים זמנית את `js/config.js`.
 
 איך זה הוקם (שלבים 1–3 בוצעו; 4–5 פתוחים):
@@ -44,4 +49,5 @@
 להעלות את `CACHE` ב-`sw.js` ואת `?v=` ב-`index.html`.
 
 ## רישיון
-`engine/` הוא Stockfish.js 19 (Lite) תחת GPLv3 (`engine/Copying.txt`), מקור: https://github.com/nmrugg/stockfish.js
+`engine/` הוא Stockfish.js 19.0.2 (lite-single) בלי שינויים, תחת GPLv3 (`engine/Copying.txt`). קוד המקור: https://github.com/nmrugg/stockfish.js/tree/v19.0.2
+`fonts/` הוא Heebo תחת SIL Open Font License (`fonts/OFL.txt`).

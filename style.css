@@ -1,3 +1,5 @@
+@font-face{font-family:Heebo;font-weight:400 800;font-display:swap;src:url(fonts/heebo-hebrew.woff2) format("woff2");unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Heebo;font-weight:400 800;font-display:swap;src:url(fonts/heebo-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 :root{
   --nav:52px;
   --bg:#151b22;--panel:#1e262f;--line:#313c48;--ink:#eef2f4;--dim:#a3b0bc;--accent:#27c2b3;--accent-ink:#06211e;
@@ -138,3 +140,6 @@ h2{font-size:18px;font-weight:700;margin-bottom:8px}
 .offer ul{padding:0;list-style:none;display:grid;gap:8px}.offer li::before{content:"✓";color:var(--accent);font-weight:800;margin-inline-end:10px}
 .price{font-size:40px;font-weight:800;line-height:1.1}.price span{font-size:16px;font-weight:400;color:var(--dim)}.deal{color:var(--accent)}
 .danger{color:#ff9b92}a.btn{text-decoration:none}
+.home.form.legal{max-width:680px}.legal section{display:grid;gap:4px}.legal h2{font-size:18px;margin:0}.legal section p{color:var(--dim)}.legal section b{color:var(--ink)}.legal section a,.agree a{color:var(--accent)}
+.links2{display:flex;gap:20px}.links2 a{min-height:44px;display:flex;align-items:center}
+.agree{display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.5;color:var(--dim);padding-block:4px}.agree input{width:22px;height:22px;flex:none;accent-color:var(--accent)}

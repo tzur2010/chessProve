@@ -81,7 +81,9 @@
   }
 
   // ---------- סרגל ניווט ----------
+  const isLegal = (v) => v === 'privacy' || v === 'terms';
   function paintNav() {
+    if (isLegal(location.hash.slice(1)) && !isLegal(view)) history.replaceState(null, '', location.pathname + location.search);
     const cur = view === 'play' ? S.mode : view === 'home' ? 'home' : '';
     const link = (id, t, c) => `<button class="nl ${c || ''}" data-nav="${id}" ${cur === id ? 'aria-current="page"' : ''}>${t}</button>`;
     const [long, short, code] = T.other;
@@ -99,7 +101,7 @@
   }
   function go(v) { clearTimers(); S = null; view = v; note = ''; render(); window.scrollTo(0, 0); const f = $('input'); if (f) f.focus(); }
   function switchLang() {
-    prefs.lang = I18N.lang === 'he' ? 'en' : 'he'; savePrefs(); setLang(prefs.lang);
+    prefs.lang = I18N.lang === 'he' ? 'en' : 'he'; savePrefs(); setLang(prefs.lang); note = '';
     if (view !== 'play') return render();
     paintNav(); paintCtx(); repaint();
   }
@@ -162,8 +164,10 @@
   const nav = (v, t, c) => `<button type="button" class="${c || 'btn'}" data-go="${v}">${t}</button>`;
   const err = () => `<p class="err" id="ferr" role="alert">${note}</p>`;
   const testNote = () => (Account.test ? `<p class="testmode">${T.testMode}</p>` : '');
+  const L = () => LEGAL[I18N.lang];
   const foot = () => `<details class="legend"><summary>${T.legend}</summary><ul>${Object.entries(T.grades).map(([k, [n, d]]) => `<li>${mark(k)}<span><b>${n}</b> ${d}</span></li>`).join('')}</ul></details>
-      <p class="foot">${T.foot('<a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">Stockfish</a>')}</p>`;
+      <p class="foot">${T.foot('<a href="https://github.com/nmrugg/stockfish.js/tree/v19.0.2" target="_blank" rel="noopener">Stockfish</a>')}</p>
+      <p class="foot links2"><a href="#privacy">${L().privacy}</a><a href="#terms">${L().terms}</a></p>`;
   function homeHtml() {
     if (!Account.me) {
       return `<main class="home"><div><h1>${T.h1}</h1><p class="lead">${T.lead}</p></div>
@@ -187,19 +191,22 @@
   }
 
   // ---------- חשבון ופרימיום ----------
+  const legal = (k, list) => `<h1>${L()[k]}</h1><p class="hintp">${L().updated} <bdi>${dateOf(Date.parse(LEGAL.date) / 1000)}</bdi></p>${list.map(([h, p]) => `<section><h2>${h}</h2><p>${p}</p></section>`).join('')}<div class="acts"><button class="btn" data-a="home">${T.homeBtn}</button></div>`;
   const pages = {
-    signup: () => `<h1>${T.signup}</h1>${testNote()}<form novalidate>${field('u', T.user, 'text', 'off', T.chessHint)}${field('em', T.email, 'email', 'email')}${field('pw', T.pass, 'password', 'new-password', T.passHint)}${err()}<button class="btn main">${T.signup}</button><p class="hintp">${T.stored}</p></form>${nav('signin', T.toSignin, 'link')}`,
+    privacy: () => legal('privacy', L().P),
+    terms: () => legal('terms', L().T),
+    signup: () => `<h1>${T.signup}</h1>${testNote()}<form novalidate>${field('u', T.user, 'text', 'off', T.chessHint)}${field('em', T.email, 'email', 'email')}${field('pw', T.pass, 'password', 'new-password', T.passHint)}<label class="agree"><input type="checkbox" id="ok"><span>${L().agree(...['privacy', 'terms'].map((k) => `<a href="#${k}" target="_blank" rel="noopener">${L()[k]}</a>`))}</span></label>${err()}<button class="btn main">${T.signup}</button><p class="hintp">${T.stored}</p></form>${nav('signin', T.toSignin, 'link')}`,
     signin: () => `<h1>${T.signin}</h1>${testNote()}<form novalidate>${field('em', T.email, 'email', 'email')}${field('pw', T.pass, 'password', 'current-password')}${err()}<button class="btn main">${T.signin}</button></form>${nav('reset', T.forgot, 'link')}${nav('signup', T.toSignup, 'link')}`,
     reset: () => `<h1>${T.forgot}</h1><form novalidate>${field('em', T.email, 'email', 'email')}${err()}<button class="btn main">${T.sendReset}</button></form>${nav('signin', T.toSignin, 'link')}`,
     account: () => { const a = Account.me, prem = Account.premium(); return `<h1>${T.account}</h1><p class="lead"><bdi>${esc(a.email)}</bdi></p>
-      <div class="plan"><p><b>${prem ? T.premiumPlan : T.freePlan}</b> ${prem ? T.until(dateOf(a.until / 1000)) : T.freeLine}</p>${prem ? '' : nav('premium', T.premiumPlan)}</div>
+      ${Account.free ? '' : `<div class="plan"><p><b>${prem ? T.premiumPlan : T.freePlan}</b> ${prem ? T.until(dateOf(a.until / 1000)) : T.freeLine}</p>${prem ? '' : nav('premium', T.premiumPlan)}</div>`}
       <form novalidate>${field('u', T.user, 'text', 'off')}${err()}<button class="btn">${T.save}</button></form>
       <div><span class="lbl">${T.tcNote}</span>${tcChips()}</div>
       <div class="acts"><button class="btn" data-a="signout">${T.signout}</button><button class="btn" data-a="del">${T.del}</button></div>`; },
     premium: () => {
       const prem = Account.premium(), url = Account.checkout(), today = limited && pool(limited).some((p) => Account.can(p.type, p.id));
       return `<h1>${limited ? T.limT : T.pTitle}</h1>${limited ? `<p class="lead">${T.limP(limited === 'brilliant')}</p>` : ''}
-      <section class="offer">${limited ? `<h2>${T.pTitle}</h2>` : ''}<p class="price"><bdi>$4.90</bdi> <span>${T.perMonth}</span></p><p><b class="deal">${T.deal}</b> ${T.regular}</p>
+      <section class="offer">${limited ? `<h2>${T.pTitle}</h2>` : ''}<p class="price"><bdi>$4.90</bdi> <span>${T.perMonth}</span></p>
       <ul>${T.perks.map((x) => `<li>${x}</li>`).join('')}</ul>
       ${prem ? `<p>${T.have}</p>` : !Account.me ? nav('signup', T.landCta, 'btn main') : url ? `<a class="btn main" href="${esc(url)}" target="_blank" rel="noopener">${T.buy}</a>` : `<button class="btn main" disabled>${T.soon}</button><p class="hintp">${T.soonP}</p>`}</section>
       <div class="acts">${today ? `<button class="btn" data-a="again">${T.again}</button>` : ''}<button class="btn" data-a="home">${T.homeBtn}</button></div>`;
@@ -647,14 +654,16 @@
     if (view === 'account' && !Account.me) view = 'signin';
     if (view !== 'premium') limited = null;
     paintNav();
+    let ticked = false;
     const keep = {}, focus = document.activeElement && document.activeElement.id;
-    $app.querySelectorAll('input').forEach((i) => { keep[i.id] = i.value; });
+    $app.querySelectorAll('input').forEach((i) => { if (i.type === 'checkbox') ticked = i.checked; else keep[i.id] = i.value; });
     const legend = $('.legend') && $('.legend').open;
     if (view === 'home') { $app.innerHTML = homeHtml(); if (legend) $('.legend').open = true; }
     else if (view === 'wait') $app.innerHTML = `<main class="wait"><h2>${T.waitTitle}</h2><div id="scan">${scanHtml()}</div></main>`;
-    else $app.innerHTML = `<main class="home form">${pages[view]()}</main>`;
+    else $app.innerHTML = `<main class="home form ${isLegal(view) ? 'legal' : ''}">${pages[view]()}</main>`;
     if (view === 'account') $('#u').value = Account.me.chess;
     for (const id in keep) { const e = document.getElementById(id); if (e && keep[id]) e.value = keep[id]; }
+    if (ticked && $('#ok')) $('#ok').checked = true;
     if (focus && document.getElementById(focus)) document.getElementById(focus).focus();
   }
   // נכנסים לחשבון: טוענים את הנתונים של השחקן ומתחילים לנתח אם אין חידות
@@ -672,10 +681,11 @@
     if (u !== null && !/^[\w-]{2,30}$/.test(u)) return say('name', 'u');
     if (em !== null && !/^\S+@\S+\.\S+$/.test(em)) return say('email', 'em');
     if (at === 'signup' && pw.length < 8) return say('pass', 'pw');
+    if (at === 'signup' && !$('#ok').checked) return say('agree', 'ok');
     if (at === 'signin' && !pw) return say('login', 'pw');
     btn.disabled = true; $('#ferr').textContent = T.working;
     try {
-      if (at === 'signup') { await Account.signUp(em, pw, await ChessCom.player(u), I18N.lang); return enterApp(); }
+      if (at === 'signup') { await Account.signUp(em, pw, await ChessCom.player(u), I18N.lang); Stats.signup(); return enterApp(); }
       if (at === 'signin') { await Account.signIn(em, pw); return enterApp(); }
       if (at === 'reset') { await Account.reset(em); if (view === at) ok(T.resetSent); }
       if (at === 'account') { const old = Account.me.chess; await Account.setChess(await ChessCom.player(u)); if (old !== Account.me.chess) return enterApp(); if (view === at) ok(T.saved); }
@@ -721,7 +731,15 @@
   });
 
   if (Account.me && !prefs.user) view = 'account';
-  render();
+  // קישורים ישירים: ‎#privacy ו-‎#terms
+  function fromHash() {
+    const h = location.hash.slice(1);
+    if (isLegal(h)) { go(h); return true; }
+    if (isLegal(view)) goHome(); // כפתור "אחורה" של הדפדפן
+    return false;
+  }
+  window.addEventListener('hashchange', fromHash);
+  if (!fromHash()) render();
   // ברקע: מעדכנים מהשרת פרימיום, מכסה ושם משתמש
   function sync() {
     if (!Account.me) return;

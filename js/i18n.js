@@ -3,7 +3,7 @@
 (function (global) {
   'use strict';
   const en = {
-    dir: 'ltr', locale: 'en-US', title: 'chessProve: your Chess.com mistakes, turned into puzzles',
+    dir: 'ltr', locale: 'en-US', title: 'chessProve: your chess mistakes, turned into puzzles',
     nav: 'Main navigation', home: 'Home', mistakes: 'Mistakes', brilliants: 'Brilliants', favs: 'Favorites',
     other: ['עברית', 'עב', 'he'], draw: 'Draw arrows', drawTip: 'Drag to draw an arrow, tap to circle. Repeat to erase.', soundOff: 'Mute sounds', soundOn: 'Turn sounds on',
     tc: { rapid: 'Rapid', blitz: 'Blitz', bullet: 'Bullet', daily: 'Daily' }, res: { win: 'won', loss: 'lost', draw: 'drew' },
@@ -45,7 +45,7 @@
     statSolved: 'puzzles solved', statFirst: 'on the first try', statGames: 'games analyzed',
     playedBr: 'Brilliant moves you actually played', vs: 'vs', moveNo: (n) => `move ${n}`,
     rescan: 'Find new games', edit: 'Change user or filters', legend: 'What each symbol means',
-    foot: (a) => `Analysis runs on your own device with ${a} (GPLv3). chessProve is not affiliated with Chess.com.`,
+    foot: (a) => `Analysis runs on your own device with ${a} (GPLv3). chessProve is an independent project. It is not made, sponsored or endorsed by Chess.com.`,
     back: 'Back', fav: 'Save to favorites', evalAria: (e) => `Evaluation from your side: ${e}`,
     left: (c) => `${c} on the clock`, color: { w: 'White', b: 'Black' },
     askBr: (c) => `In the game you had a brilliant sacrifice here, but played something else. Your move, ${c}.`, askBrT: 'Find the brilliant',
@@ -79,7 +79,7 @@
 
   const moves = (n) => (n === 1 ? 'במהלך אחד' : `ב-${n} מהלכים`);
   const he = {
-    dir: 'rtl', locale: 'he-IL', title: 'chessProve: הטעויות שלך ב-Chess.com הופכות לחידות',
+    dir: 'rtl', locale: 'he-IL', title: 'chessProve: הטעויות שלך בשחמט הופכות לחידות',
     nav: 'ניווט ראשי', home: 'בית', mistakes: 'טעויות', brilliants: 'בריליאנטים', favs: 'מועדפים',
     other: ['English', 'EN', 'en'], draw: 'סימון חצים', drawTip: 'גרור כדי לסמן חץ, לחץ כדי להקיף. שוב = מחיקה.', soundOff: 'השתק צלילים', soundOn: 'הפעל צלילים',
     tc: { rapid: 'רפיד', blitz: 'בליץ', bullet: 'בולט', daily: 'יומי' }, res: { win: 'ניצחון', loss: 'הפסד', draw: 'תיקו' },
@@ -121,7 +121,7 @@
     statSolved: 'חידות שפתרת', statFirst: 'בניסיון הראשון', statGames: 'משחקים שנותחו',
     playedBr: 'בריליאנטים ששיחקת באמת', vs: 'נגד', moveNo: (n) => `מהלך ${n}`,
     rescan: 'חפש משחקים חדשים', edit: 'שנה משתמש או סינון', legend: 'מה אומר כל סימן',
-    foot: (a) => `הניתוח מתבצע במכשיר שלך באמצעות ${a} (רישיון GPLv3). chessProve לא קשור ל-Chess.com.`,
+    foot: (a) => `הניתוח מתבצע במכשיר שלך באמצעות ${a} (רישיון GPLv3). chessProve הוא פרויקט עצמאי, שלא נוצר על ידי Chess.com, לא בחסותה ולא באישורה.`,
     back: 'חזרה', fav: 'שמור במועדפים', evalAria: (e) => `הערכת העמדה מהצד שלך: ${e}`,
     left: (c) => `נשארו ${c} בשעון`, color: { w: 'לבן', b: 'שחור' },
     askBr: (c) => `במשחק הייתה לך כאן הקרבה מבריקה, אבל שיחקת משהו אחר. תורך, אתה ${c}.`, askBrT: 'מצא את הבריליאנט',
@@ -158,29 +158,29 @@
     landCta: "Create a free account", haveAcc: "I already have an account", sampleBtn: "Try a sample puzzle", sampleCtx: "Sample puzzle", samplePlace: "From a famous opening trap", sampleNext: "Get puzzles from your own games",
     email: "Email", pass: "Password", passHint: "At least 8 characters", chessHint: "This is where your games come from. We never ask for your Chess.com password.",
     forgot: "Forgot your password?", sendReset: "Send reset link", resetSent: "If there is an account with that email, a reset link is on its way.", toSignin: "Already have an account? Sign in", toSignup: "New here? Create an account",
-    stored: "We store your email, your Chess.com username and which puzzles you opened today. Your games are analyzed on your own device.",
+    stored: "We store your email and your Chess.com username. Your games are analyzed on your own device.",
     testMode: "Test mode: accounts exist only in this browser, and the password isn't checked.", working: "One moment",
     freePlan: "Free plan", premiumPlan: "Premium", freeLine: "2 mistakes and 1 brilliant a day.", until: (d) => `Active until ${d}.`,
     leftToday: (n) => (n ? `${n} left today` : "Done for today"), moreGames: "Analyze more games", save: "Save", saved: "Saved.", del: "Delete account", delSure: "Delete for good?", tcNote: "Which games should we analyze?",
     pTitle: "chessProve Premium", limT: "That's it for today", limP: (br) => `The free plan includes ${br ? "1 brilliant" : "2 mistakes"} a day. Come back tomorrow, or go on now with Premium.`,
-    perMonth: "a month", deal: "Launch discount", regular: "The regular price is $7.90 a month.",
+    perMonth: "a month",
     perks: ["Unlimited mistakes from your games", "Unlimited brilliants to find", "50 games per analysis instead of 20", "Go back to any puzzle, any time"], buy: "Get Premium", soon: "Payment opens soon", soonP: "Premium can't be bought yet.", again: "Go over today's puzzles", homeBtn: "Back to home", have: "You have Premium. Enjoy!",
   });
-  Object.assign(en.err, { exists: "There is already an account with this email. Sign in instead.", login: "Wrong email or password.", email: "Enter a valid email address.", pass: "Use a password with at least 8 characters.", tries: "Too many attempts. Wait a few minutes and try again.", net: "Something went wrong with the connection. Try again.", closed: "Sign-up isn't open yet.", relogin: "For your security, sign out, sign in again, and then delete the account.", gone: "Please sign in again." });
+  Object.assign(en.err, { agree: "Tick the box to create an account.", exists: "There is already an account with this email. Sign in instead.", login: "Wrong email or password.", email: "Enter a valid email address.", pass: "Use a password with at least 8 characters.", tries: "Too many attempts. Wait a few minutes and try again.", net: "Something went wrong with the connection. Try again.", closed: "Sign-up isn't open yet.", relogin: "For your security, sign out, sign in again, and then delete the account.", gone: "Please sign in again." });
   Object.assign(he, {
     account: "חשבון", signup: "צור חשבון", signin: "התחבר", signout: "התנתק",
     landCta: "צור חשבון בחינם", haveAcc: "כבר יש לי חשבון", sampleBtn: "נסה חידה לדוגמה", sampleCtx: "חידה לדוגמה", samplePlace: "ממלכודת פתיחה מפורסמת", sampleNext: "קבל חידות מהמשחקים שלך",
     email: "מייל", pass: "סיסמה", passHint: "לפחות 8 תווים", chessHint: "משם נביא את המשחקים שלך. לעולם לא נבקש את הסיסמה שלך ל-Chess.com.",
     forgot: "שכחת סיסמה?", sendReset: "שלח קישור לאיפוס", resetSent: "אם יש חשבון עם המייל הזה, קישור לאיפוס בדרך אליך.", toSignin: "כבר יש לך חשבון? התחבר", toSignup: "אין לך חשבון? צור אחד",
-    stored: "אנחנו שומרים את המייל, את שם המשתמש שלך ב-Chess.com ואילו חידות פתחת היום. המשחקים מנותחים במכשיר שלך.",
+    stored: "אנחנו שומרים את המייל ואת שם המשתמש שלך ב-Chess.com. המשחקים מנותחים במכשיר שלך.",
     testMode: "מצב בדיקה: החשבונות קיימים רק בדפדפן הזה, והסיסמה לא נבדקת.", working: "רק רגע",
     freePlan: "תוכנית חינמית", premiumPlan: "פרימיום", freeLine: "2 טעויות ובריליאנט אחד ביום.", until: (d) => `פעיל עד ${d}.`,
     leftToday: (n) => (!n ? "סיימת להיום" : n === 1 ? "נשארה עוד חידה אחת היום" : `נשארו ${n} להיום`), moreGames: "נתח עוד משחקים", save: "שמור", saved: "נשמר.", del: "מחק חשבון", delSure: "למחוק לתמיד?", tcNote: "אילו משחקים לנתח?",
     pTitle: "chessProve פרימיום", limT: "זהו להיום", limP: (br) => `התוכנית החינמית כוללת ${br ? "בריליאנט אחד" : "2 טעויות"} ביום. חזור מחר, או המשך עכשיו עם פרימיום.`,
-    perMonth: "לחודש", deal: "הנחת השקה", regular: "המחיר הרגיל הוא 7.90$ לחודש.",
+    perMonth: "לחודש",
     perks: ["טעויות מהמשחקים שלך בלי הגבלה", "בריליאנטים בלי הגבלה", "50 משחקים בכל ניתוח במקום 20", "חזרה לכל חידה, בכל זמן"], buy: "עבור לפרימיום", soon: "התשלום ייפתח בקרוב", soonP: "עדיין אי אפשר לקנות פרימיום.", again: "עבור שוב על החידות של היום", homeBtn: "חזור לדף הבית", have: "יש לך פרימיום. תיהנה!",
   });
-  Object.assign(he.err, { exists: "כבר יש חשבון עם המייל הזה. נסה להתחבר.", login: "המייל או הסיסמה לא נכונים.", email: "הקלד כתובת מייל תקינה.", pass: "בחר סיסמה של 8 תווים לפחות.", tries: "יותר מדי ניסיונות. חכה כמה דקות ונסה שוב.", net: "יש בעיה בחיבור. נסה שוב.", closed: "ההרשמה עוד לא נפתחה.", relogin: "מטעמי אבטחה, התנתק, התחבר שוב ואז מחק את החשבון.", gone: "צריך להתחבר שוב." });
+  Object.assign(he.err, { agree: "כדי ליצור חשבון צריך לסמן את התיבה.", exists: "כבר יש חשבון עם המייל הזה. נסה להתחבר.", login: "המייל או הסיסמה לא נכונים.", email: "הקלד כתובת מייל תקינה.", pass: "בחר סיסמה של 8 תווים לפחות.", tries: "יותר מדי ניסיונות. חכה כמה דקות ונסה שוב.", net: "יש בעיה בחיבור. נסה שוב.", closed: "ההרשמה עוד לא נפתחה.", relogin: "מטעמי אבטחה, התנתק, התחבר שוב ואז מחק את החשבון.", gone: "צריך להתחבר שוב." });
 
   // זיהוי ישראל לפי אזור הזמן של המכשיר (בלי לשלוח כתובת IP לאף שירות), או לפי דפדפן בעברית
   function detect(zone, langs) {

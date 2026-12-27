@@ -6,11 +6,12 @@ service cloud.firestore {
       return exists(/databases/$(db)/documents/premium/$(uid))
         && get(/databases/$(db)/documents/premium/$(uid)).data.until > request.time;
     }
-    // המכסה היומית נאכפת כאן: 2 טעויות ובריליאנט אחד, לפי היום בשרת (UTC), ואי אפשר למחוק ממנה
+    // המכסה היומית נאכפת כאן: 2 טעויות ובריליאנט אחד, לפי היום בשרת (UTC). מחיקה: ימים קודמים תמיד, היום הנוכחי רק אחרי שהפרופיל נמחק
+    function today() { return string(request.time.year() * 10000 + request.time.month() * 100 + request.time.day()); }
     function usageOk(uid, day) {
       let d = request.resource.data;
       return own(uid)
-        && day == string(request.time.year() * 10000 + request.time.month() * 100 + request.time.day())
+        && day == today()
         && d.keys().hasOnly(['m', 'b']) && d.m is list && d.b is list
         && ((d.m.size() <= 2 && d.b.size() <= 1) || (premium(uid) && d.m.size() <= 500 && d.b.size() <= 500));
     }
@@ -20,10 +21,21 @@ service cloud.firestore {
         && request.resource.data.chess.matches('^[A-Za-z0-9_-]{2,30}$');
       match /usage/{day} {
         allow read: if own(uid);
+        allow delete: if own(uid) && (day != today() || !exists(/databases/$(db)/documents/users/$(uid)));
         allow create: if usageOk(uid, day);
         allow update: if usageOk(uid, day)
           && request.resource.data.m.hasAll(resource.data.m) && request.resource.data.b.hasAll(resource.data.b);
       }
+    }
+    // ספירת כניסות (js/stats.js): רק היום הנוכחי, וכל מספר יכול לעלות ב-1 לכל היותר. אלה סכומים בלבד, ולכן מותר לקרוא
+    function step(n, o) {
+      return n.keys().hasOnly(['v', 'u', 's']) && n.v is int && n.u is int && n.s is int
+        && (n.v - o.v) in [0, 1] && (n.u - o.u) in [0, 1] && (n.s - o.s) in [0, 1];
+    }
+    match /stats/{day} {
+      allow read: if true;
+      allow create: if day == today() && step(request.resource.data, {'v': 0, 'u': 0, 's': 0});
+      allow update: if day == today() && step(request.resource.data, resource.data);
     }
     // premium/{uid} = { until: timestamp }. נכתב רק מהמסוף או משרת התשלומים, אף פעם לא מהאתר
     match /premium/{uid} { allow read: if own(uid); }

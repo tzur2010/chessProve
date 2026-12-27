@@ -51,6 +51,18 @@
     m.until = p && p.until ? Date.parse(p.until.timestampValue) : 0;
     m.usage = { day: d, m: unarr(g && g.m), b: unarr(g && g.b) };
     keep();
+    if (tidied !== m.uid + d) { tidied = m.uid + d; clearUsage(d).catch(() => {}); }
+  }
+  // מוחק את רשימות החידות שנפתחו, חוץ מהיום keepDay. כך נשמר בשרת רק מה שכתוב בעמוד הפרטיות
+  let tidied = '';
+  async function clearUsage(keepDay) {
+    const uid = me.uid, base = `https://firestore.googleapis.com/v1/projects/${C.projectId}/databases/(default)/documents/users/${uid}/usage`;
+    for (;;) {
+      const l = await call(base + '?pageSize=100', { headers: { Authorization: 'Bearer ' + await token() } });
+      const old = (l.documents || []).map((x) => x.name.split('/').pop()).filter((x) => x !== keepDay);
+      if (!old.length) return;
+      await Promise.all(old.map((x) => doc(`users/${uid}/usage/${x}`, 'DELETE')));
+    }
   }
   function enter(j) { tok = { id: j.idToken, exp: Date.now() + j.expiresIn * 1000 }; me = { uid: j.localId, email: j.email, chess: '', until: 0, refresh: j.refreshToken, usage: null }; }
   async function setChess(name) {
@@ -81,15 +93,21 @@
   async function remove() {
     if (live) {
       const id = await token();
-      const old = me.chess;
+      const old = me.chess, u = usage();
       await doc('users/' + me.uid, 'DELETE');
-      try { await auth('delete', { idToken: id }); } catch (e) { if (old) await setChess(old).catch(() => {}); throw e; }
+      // חוקי השרת מרשים למחוק את המכסה של היום רק אחרי שהפרופיל נמחק. אם המחיקה נכשלה, מחזירים הכול
+      try { await clearUsage(); await auth('delete', { idToken: id }); } catch (e) {
+        if (old) await setChess(old).catch(() => {});
+        if (u.m.length + u.b.length) await doc(`users/${me.uid}/usage/${u.day}`, 'PATCH', { m: arr(u.m), b: arr(u.b) }).catch(() => {});
+        throw e;
+      }
     } else { const a = tAll(); delete a[me.email]; localStorage.setItem(TK, JSON.stringify(a)); }
     signOut();
   }
 
   // ---------- מכסה יומית ----------
-  const premium = () => !!me && me.until > Date.now();
+  const free = !!C.free; // הכול פתוח: אין מכסה ולא נרשם אילו חידות נפתחו
+  const premium = () => !!me && (free || me.until > Date.now());
   const usage = () => (me && me.usage && me.usage.day === day() ? me.usage : { day: day(), m: [], b: [] });
   const left = (type) => (premium() ? Infinity : Math.max(0, LIMIT[type] - usage()[F[type]].length));
   const can = (type, id) => usage()[F[type]].includes(id) || left(type) > 0;
@@ -110,5 +128,5 @@
   }
   const checkout = () => { if (!C.checkoutUrl || !me) return ''; const u = new URL(C.checkoutUrl); u.searchParams.set('client_reference_id', me.uid); return u.href; };
 
-  global.Account = { get me() { return me; }, live, test, LIMIT, signUp, signIn, reset, signOut, remove, setChess, refresh, premium, left, can, use, checkout };
+  global.Account = { get me() { return me; }, live, test, free, LIMIT, signUp, signIn, reset, signOut, remove, setChess, refresh, premium, left, can, use, checkout };
 })(window);

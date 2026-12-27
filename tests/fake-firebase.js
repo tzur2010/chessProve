@@ -14,6 +14,7 @@ window.FAKE = async () => {
     if (u.host.startsWith('securetoken')) return J(200, { id_token: 'T' + b.refresh_token.slice(1), refresh_token: b.refresh_token, expires_in: '3600' });
     const path = decodeURIComponent(u.pathname.split('/documents/')[1]);
     if (!o.headers.Authorization.startsWith('Bearer T-')) return E(401, 'UNAUTHENTICATED');
+    if (path.endsWith('/usage') && !o.method) return J(200, { documents: Object.keys(docs).filter((k) => k.startsWith(path + '/')).map((k) => ({ name: 'x/documents/' + k })) });
     if (o.method === 'PATCH') { if (forbid) { forbid--; return E(403, 'PERMISSION_DENIED'); } docs[path] = b.fields; }
     if (o.method === 'DELETE') { delete docs[path]; return J(200, {}); }
     return docs[path] ? J(200, { fields: docs[path] }) : E(404, 'NOT_FOUND');
@@ -39,7 +40,10 @@ window.FAKE = async () => {
     docs['premium/id-' + e] = { until: { timestampValue: new Date(Date.now() + 864e5).toISOString() } };
     await A.refresh(); T('premium is unlimited', A.premium() && await A.use('mistake', '77'));
     T('checkout link has uid', A.checkout().includes('client_reference_id=id-'));
+    docs[`users/id-${e}/usage/20200101`] = { m: { arrayValue: {} } }; A.signOut(); await A.signIn(e, 'test-pass-1');
+    docs[`users/other/usage/${now}`] = {};
     await A.remove(); T('delete account', !users[e] && !docs['users/id-' + e] && !A.me);
+    T('nothing left in the database', !Object.keys(docs).some((k) => k.startsWith('users/id-' + e)) && !!docs[`users/other/usage/${now}`]);
   } catch (x) { out.push('FAIL ' + x.stack); }
   window.fetch = real; window.CP_CONFIG = conf; return out.join('\n');
 };
