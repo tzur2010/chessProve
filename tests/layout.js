@@ -23,6 +23,7 @@ window.LAYOUT = async (only) => {
       const b = d.querySelector('.board').getBoundingClientRect(), a = [...d.querySelectorAll('.panel .btn')].map((x) => x.getBoundingClientRect().bottom), end = Math.max(...a), m = d.querySelector('.msg');
       if (b.width < Math.min(W, H) * .6 && b.width < 420) say(`small board ${b.width | 0}`);
       if (Math.abs(b.width - b.height) > 1) say(`board not square ${b.width | 0}x${b.height | 0}`);
+      const ctx = d.querySelector('.ctx'), who = d.querySelector('.who'); if (ctx.scrollWidth > ctx.clientWidth + 1 || who && who.scrollWidth > who.clientWidth + 1) say('title cut'); if (who && d.querySelector('.opp').clientWidth < 70) say(`opponent name only ${d.querySelector('.opp').clientWidth}px`);
       if (end > H + 1) say(`${getComputedStyle(play).overflow === 'hidden' ? 'BUTTONS CUT' : 'needs scroll'} by ${(end - H) | 0}`);
       if (m.scrollHeight > m.clientHeight + 2) say(`text scrolls inside: ${m.clientHeight} of ${m.scrollHeight}`);
     }

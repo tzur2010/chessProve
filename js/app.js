@@ -113,7 +113,7 @@
     render();
     const q = new Analysis.GameQueue();
     const alive = () => scan === me;
-    ChessCom.games(user, { classes: prefs.classes, from: 0, to: now, limit: Account.premium() ? 50 : 20, alive, skip: (url) => { if (db.done[url]) me.skipped++; return !!db.done[url]; } }, (g) => {
+    ChessCom.games(user, { classes: prefs.classes, from: 0, to: now, limit: Account.premium() && !matchMedia('(pointer:coarse)').matches ? 50 : 20, alive, skip: (url) => { if (db.done[url]) me.skipped++; return !!db.done[url]; } }, (g) => {
       if (!alive()) return;
       me.total++; q.push(g);
     }).catch((e) => { if (me.total) me.partial = true; else me.err = e.code || 'offline'; }).then(() => { me.loading = false; q.close(); if (alive()) progress(); });
@@ -289,7 +289,7 @@
     $('#fav').setAttribute('aria-label', T.fav);
     paintSound(); paintPen();
     if (S.mode === 'sample') { $('#ctx').innerHTML = `<b>${T.sampleCtx}</b><span>${T.samplePlace}</span>`; return; }
-    $('#ctx').innerHTML = `<b>${T.vs} <bdi>${esc(m.opp)}</bdi> <bdi class="num">(${m.oppRating})</bdi>, <span class="res-${m.result}" style="display:inline;font-size:inherit">${T.res[m.result]}</span></b><span>${control(m)} · ${dateOf(m.end)} · ${T.moveNo(Math.floor(p.ply / 2) + 1)}${p.clock ? ` · ${T.left(`<bdi>${esc(p.clock.replace(/^0:/, ''))}</bdi>`)}` : ''}</span>`;
+    $('#ctx').innerHTML = `<b class="who">${T.vs} <bdi class="opp">${esc(m.opp)}</bdi> <bdi class="num rt">(${m.oppRating})</bdi> <i class="res-${m.result}">${T.res[m.result]}</i></b><span>${control(m)} · ${dateOf(m.end)} · ${T.moveNo(Math.floor(p.ply / 2) + 1)}${p.clock ? ` · ${T.left(`<bdi>${esc(p.clock.replace(/^0:/, ''))}</bdi>`)}` : ''}</span>`;
     paintFav();
   }
   function paintSound() { const e = $('#snd'); if (e) { e.textContent = prefs.sound ? '🔊' : '🔇'; e.setAttribute('aria-label', prefs.sound ? T.soundOff : T.soundOn); } }
