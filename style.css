@@ -156,3 +156,4 @@ textarea.field{resize:vertical;padding-block:10px;line-height:1.5}
 .inbox{list-style:none;padding:0;display:grid;gap:12px;margin-top:12px}.inbox li{background:var(--panel);border-radius:12px;padding:14px 16px 4px;display:grid;gap:8px}
 .inbox .meta{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;color:var(--dim);font-size:14px}.inbox .st{font-size:18px}.inbox .text{white-space:pre-wrap;overflow-wrap:anywhere}.inbox .link{margin-inline-start:auto}.inbox .meta bdi{overflow-wrap:anywhere}.inbox .danger{color:#ff9b92}.admin .plan h1{color:var(--ink)}.admin .err:empty{display:none}.admin a.btn{color:var(--ink)}
 .who1{font-weight:700}.admin .plist+.foot{margin-top:10px}
+.mail{color:var(--dim);font-size:14px;overflow-wrap:anywhere;padding-bottom:10px;margin-top:-6px;user-select:text}

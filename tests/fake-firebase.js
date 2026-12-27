@@ -27,6 +27,8 @@ window.FAKE = async () => {
     await new Promise((r) => { const s = document.createElement('script'); s.src = 'js/account.js?' + Math.random(); s.onload = r; document.body.append(s); });
     const A = window.Account, e = 'a@example.com', now = new Date().toISOString().slice(0, 10).replace(/-/g, '');
     await A.signUp(e, 'test-pass-1', 'erik', 'he'); T('signup saves chess name', docs['users/id-' + e].chess.stringValue === 'erik');
+    T('email saved for the admin list', docs['users/id-' + e].email.stringValue === e);
+    delete docs['users/id-' + e].email; await A.refresh(); await new Promise((r) => setTimeout(r, 50)); T('older account gets its email', docs['users/id-' + e].email.stringValue === e && docs['users/id-' + e].chess.stringValue === 'erik');
     T('no password stored', !JSON.stringify({ ...localStorage }).includes('test-pass-1'));
     T('duplicate email', await code(A.signUp(e, 'test-pass-1', 'erik', 'he')) === 'exists');
     await A.refresh(); T('two mistakes', await A.use('mistake', '1') && await A.use('mistake', '2'));

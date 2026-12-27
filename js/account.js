@@ -51,6 +51,7 @@
     m.until = p && p.until ? Date.parse(p.until.timestampValue) : 0;
     m.usage = { day: d, m: unarr(g && g.m), b: unarr(g && g.b) };
     keep();
+    if (m.chess && !u.email) saveProfile(m.chess).catch(() => {}); // חשבון שנפתח לפני שהמייל נשמר כאן
     if (tidied !== m.uid + d) { tidied = m.uid + d; clearUsage(d).catch(() => {}); }
   }
   // מוחק את רשימות החידות שנפתחו, חוץ מהיום keepDay. כך נשמר בשרת רק מה שכתוב בעמוד הפרטיות
@@ -65,8 +66,10 @@
     }
   }
   function enter(j) { tok = { id: j.idToken, exp: Date.now() + j.expiresIn * 1000 }; me = { uid: j.localId, email: j.email, chess: '', until: 0, refresh: j.refreshToken, usage: null }; }
+  // המייל נשמר ליד שם המשתמש כדי שיופיע באתר הניהול. השרת מקבל רק את המייל של החשבון עצמו
+  const saveProfile = (name) => doc('users/' + me.uid, 'PATCH', { chess: { stringValue: name }, email: { stringValue: me.email } });
   async function setChess(name) {
-    if (live) await doc('users/' + me.uid, 'PATCH', { chess: { stringValue: name } });
+    if (live) await saveProfile(name);
     me.chess = name; keep(); if (!live) tPut();
   }
   async function signUp(email, pass, chess, lang) {
@@ -112,7 +115,7 @@
     const n = (f) => +((f && f.integerValue) || 0);
     return {
       stats: async () => (await all('stats')).map((d) => ({ id: d.name.split('/').pop(), v: n(d.fields.v), u: n(d.fields.u), s: n(d.fields.s) })).sort((a, b) => (a.id < b.id ? 1 : -1)),
-      users: async () => (await all('users')).map((d) => ({ chess: d.fields && d.fields.chess ? d.fields.chess.stringValue : '', at: Date.parse(d.createTime) || 0 })).sort((a, b) => b.at - a.at),
+      users: async () => (await all('users')).map((d) => ({ chess: d.fields && d.fields.chess ? d.fields.chess.stringValue : '', email: d.fields && d.fields.email ? d.fields.email.stringValue : '', at: Date.parse(d.createTime) || 0 })).sort((a, b) => b.at - a.at),
       inbox: async () => (await all('contact')).map((d) => {
         const f = d.fields || {}, t = f.text ? f.text.stringValue : '', m = /^(★*)☆*(?: |$)/.exec(t), r = m && /^[★☆]{5}/.test(t);
         return { name: d.name, stars: r ? m[1].length : 0, text: r ? t.slice(5).trim() : t, email: f.email ? f.email.stringValue : '', at: f.at ? Date.parse(f.at.timestampValue) : 0 };

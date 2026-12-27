@@ -19,7 +19,8 @@ service cloud.firestore {
     match /users/{uid} {
       allow read, delete: if own(uid);
       allow read: if admin(); // רשימת הנרשמים באתר הניהול
-      allow create, update: if own(uid) && request.resource.data.keys().hasOnly(['chess'])
+      allow create, update: if own(uid) && request.resource.data.keys().hasOnly(['chess', 'email'])
+        && (!('email' in request.resource.data) || request.resource.data.email == request.auth.token.email)
         && request.resource.data.chess.matches('^[A-Za-z0-9_-]{2,30}$');
       match /usage/{day} {
         allow read: if own(uid);
