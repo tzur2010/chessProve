@@ -7,20 +7,9 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const mv = Analysis.mv;
 
-  // סמלי הסיווג: עיצוב משלנו (צורה, צבע וציור), בכוונה שונה מזה של Chess.com. השמות וההסברים ב-i18n.js
-  const svg = (d) => `<svg viewBox="0 0 24 24" width="64%" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-  const ICON = {
-    brilliant: svg('<path d="M7 4h10l4 6-9 11L3 10z"/><path d="M3 10h18"/>'),       // יהלום
-    great: svg('<path d="M13 2 5 14h6l-1 8 9-13h-6z" fill="currentColor" stroke-width="1.5"/>'), // ברק
-    best: svg('<path d="M3 18V7l5 4 4-7 4 7 5-4v11z" fill="currentColor"/>'),      // כתר
-    excellent: svg('<path d="m2 13 4 4 8-10M11 16l1 1 9-10"/>'),                   // וי כפול
-    good: svg('<path d="m5 13 5 5 9-12"/>'),                                       // וי
-    tricky: svg('<path d="M4 8h9a5 5 0 0 1 0 10H8M12 14l-4 4 4 4"/>'),             // חץ מתפתל
-    inaccuracy: svg('<path d="M3 14c3-6 6-6 9-2s6 4 9-2"/>'),                      // גל
-    mistake: svg('<path d="M12 4v15M6 13l6 6 6-6"/>'),                             // חץ למטה
-    miss: svg('<circle cx="12" cy="12" r="8" stroke-dasharray="6 6.5"/>'),         // עיגול מקווקו
-    blunder: svg('<path d="m4 5 6 6-3 3 8 6M20 4l-7 7"/>'),                        // שבר
-  };
+  // סימני הסיווג המוכרים. לפני שגובים כסף לחזור לסט המקורי שלנו (commit 32f1677)
+  const THUMB = '<svg viewBox="0 0 24 24" width="62%" fill="currentColor" aria-hidden="true"><path d="M2 10h4v11H2zM8 21h9.2c.9 0 1.7-.6 1.9-1.5l1.8-7A2 2 0 0 0 19 10h-5l.8-4.2C15 4.2 14.1 2.5 12.6 2.5L8 10z"/></svg>';
+  const ICON = { brilliant: '!!', great: '!', best: '★', excellent: THUMB, good: '✓', tricky: '!?', inaccuracy: '?!', mistake: '?', miss: '✕', blunder: '??' };
   const mark = (g) => `<span class="mark ${g}">${ICON[g]}</span>`;
   // מספיק טוב כדי לפתור את החידה: עד "טוב" בסולם של Chess.com
   const strongR = (r) => ['brilliant', 'great', 'best', 'excellent', 'good'].includes(r.grade) || (r.grade === 'tricky' && r.loss < 0.05);
