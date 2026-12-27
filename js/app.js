@@ -17,7 +17,10 @@
   // ---------- שמירה ----------
   const K = 'chessprove:';
   const read = (k, d) => { try { return JSON.parse(localStorage.getItem(K + k)) || d; } catch (e) { return d; } };
-  const prefs = Object.assign({ user: '', classes: ['rapid', 'blitz', 'bullet', 'daily'], sound: true, lang: '' }, read('prefs', {}));
+  const PACES = ['rapid', 'blitz', 'daily']; // בלי בולט: שם הטעויות הן של שעון, לא של הבנה
+  const prefs = Object.assign({ user: '', classes: PACES, sound: true, lang: '' }, read('prefs', {}));
+  prefs.classes = PACES.filter((k) => prefs.classes.includes(k)); // הגדרה ישנה יכולה להכיל בולט
+  if (!prefs.classes.length) prefs.classes = PACES;
   prefs.user = Account.me ? Account.me.chess : ''; // שם המשתמש מגיע מהחשבון
   const savePrefs = () => { try { localStorage.setItem(K + 'prefs', JSON.stringify(prefs)); } catch (e) { /* אין מקום */ } };
   window.Settings = { get: () => ({ sound: prefs.sound }) };
@@ -101,7 +104,7 @@
   let scan = null; // { total, done, found, brill, err, status }
   function pool(mode) {
     if (mode === 'sample') return SAMPLES;
-    const all = Object.values(db.puzzles).filter((p) => (mode === 'fav' ? db.fav[p.id] : p.type === mode));
+    const all = Object.values(db.puzzles).filter((p) => (mode === 'fav' ? db.fav[p.id] : p.type === mode && p.meta.tc !== 'bullet'));
     const rank = (p) => { const r = db.res[p.id]; return !r ? 0 : r.solved ? 2 : 1; };
     return all.sort((a, b) => rank(a) - rank(b) || b.meta.end - a.meta.end || a.ply - b.ply);
   }
@@ -150,7 +153,7 @@
 
   // ---------- מסך הבית ----------
   let view = 'home', note = '', limited = null; // limited = המצב שבו נגמרה המכסה
-  const tcChips = () => `<div class="chips">${Object.entries(T.tc).map(([k, v]) => `<button type="button" class="chip" data-tc="${k}" aria-pressed="${prefs.classes.includes(k)}">${v}</button>`).join('')}</div>`;
+  const tcChips = () => `<div class="chips">${PACES.map((k) => `<button type="button" class="chip" data-tc="${k}" aria-pressed="${prefs.classes.includes(k)}">${T.tc[k]}</button>`).join('')}</div>`;
   const field = (id, label, type, auto, hint) => `<div><label for="${id}">${label}</label><input class="field" id="${id}" type="${type}" dir="ltr" autocomplete="${auto}" autocapitalize="off" spellcheck="false" ${hint ? `aria-describedby="${id}h"` : ''}>${hint ? `<p class="hintp" id="${id}h">${hint}</p>` : ''}</div>`;
   const nav = (v, t, c) => `<button type="button" class="${c || 'btn'}" data-go="${v}">${t}</button>`;
   const err = () => `<p class="err" id="ferr" role="alert">${note}</p>`;
@@ -169,7 +172,7 @@
       const n = open(id), all = pool(id).length, lim = !prem && all && id !== 'fav' ? T.leftToday(Math.min(Account.left(id), n || Account.left(id))) : '';
       return `<button class="mode" data-mode="${id}" ${all ? '' : 'disabled'}><span class="mark ${cls}">${ICON[icon]}</span><span><span class="t">${t}</span><span class="s">${all && !n ? T.allDone : s}</span>${lim ? `<span class="lim">${lim}</span>` : ''}</span><span class="n num">${n || ''}</span></button>`;
     };
-    const played = Object.values(db.played).sort((a, b) => b.meta.end - a.meta.end);
+    const played = Object.values(db.played).filter((p) => p.meta.tc !== 'bullet').sort((a, b) => b.meta.end - a.meta.end);
     return `<main class="home">
       <div><h1><bdi>${esc(prefs.user)}</bdi></h1><p class="lead">${T.leadUser}</p></div>${testNote()}${scanHtml()}
         <div class="modes">${mode('mistake', 'blunder', 'blunder', T.modeMistake)}
