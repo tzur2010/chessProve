@@ -1,0 +1,31 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function own(uid) { return request.auth != null && request.auth.uid == uid; }
+    function premium(uid) {
+      return exists(/databases/$(db)/documents/premium/$(uid))
+        && get(/databases/$(db)/documents/premium/$(uid)).data.until > request.time;
+    }
+    // המכסה היומית נאכפת כאן: 2 טעויות ובריליאנט אחד, לפי היום בשרת (UTC), ואי אפשר למחוק ממנה
+    function usageOk(uid, day) {
+      let d = request.resource.data;
+      return own(uid)
+        && day == string(request.time.year() * 10000 + request.time.month() * 100 + request.time.day())
+        && d.keys().hasOnly(['m', 'b']) && d.m is list && d.b is list
+        && ((d.m.size() <= 2 && d.b.size() <= 1) || (premium(uid) && d.m.size() <= 500 && d.b.size() <= 500));
+    }
+    match /users/{uid} {
+      allow read, delete: if own(uid);
+      allow create, update: if own(uid) && request.resource.data.keys().hasOnly(['chess'])
+        && request.resource.data.chess.matches('^[A-Za-z0-9_-]{2,30}$');
+      match /usage/{day} {
+        allow read: if own(uid);
+        allow create: if usageOk(uid, day);
+        allow update: if usageOk(uid, day)
+          && request.resource.data.m.hasAll(resource.data.m) && request.resource.data.b.hasAll(resource.data.b);
+      }
+    }
+    // premium/{uid} = { until: timestamp }. נכתב רק מהמסוף או משרת התשלומים, אף פעם לא מהאתר
+    match /premium/{uid} { allow read: if own(uid); }
+  }
+}

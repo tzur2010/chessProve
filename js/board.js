@@ -30,6 +30,10 @@
       this.marks = {};
       this.dots = [];
       this.arrows = [];
+      // סימונים של המשתמש: [מ, אל]; אותה משבצת פעמיים = עיגול. מקש ימני, או כל נגיעה כש-drawMode דלוק
+      this.draws = [];
+      this.drawMode = false;
+      this.pen = null;
       this.badge = null;
       // פרי-מוב: הצבע שמותר לו לתכנן מהלך כשהתור של היריב (null = כבוי)
       this.premoveColor = null;
@@ -40,11 +44,14 @@
       this.el.addEventListener('pointerdown', (e) => this._down(e));
       this.el.addEventListener('pointermove', (e) => this._move(e));
       this.el.addEventListener('pointerup', (e) => this._up(e));
-      this.el.addEventListener('pointercancel', () => this._cancelDrag());
+      this.el.addEventListener('pointercancel', () => { this._cancelDrag(); this.pen = null; this._drawArrows(); });
+      this.el.addEventListener('contextmenu', (e) => e.preventDefault());
     }
 
     // set(game, orientation, { animate: true })
     set(game, orientation, o) {
+      const key = game.board.map((p) => p || '.').join('');
+      if (key !== this._key) { this._key = key; this.draws = []; this.pen = null; }
       this.game = game;
       if (orientation) this.orientation = orientation;
       this.selected = -1;
@@ -135,8 +142,22 @@
           const [x1, y1] = pt(a), [x2, y2] = pt(b);
           const len = Math.hypot(x2 - x1, y2 - y1), k = (len - 0.35) / len;
           return `<line x1="${x1}" y1="${y1}" x2="${x1 + (x2 - x1) * k}" y2="${y1 + (y2 - y1) * k}" stroke="${COL[c] || 'var(--arrow)'}" stroke-width="0.17" stroke-linecap="round" marker-end="url(#ah${c ? '-' + c : ''})" opacity="${c ? .85 : 1}"/>`;
-        }).join('');
+        }).join('') + this._userDraws(pt);
     }
+
+    _userDraws(pt) {
+      const all = this.pen ? this.draws.filter((d) => !this._same(d, this.pen)).concat([this.pen]) : this.draws;
+      return all.map((d) => {
+        const [x1, y1] = pt(d[0]), [x2, y2] = pt(d[1]);
+        const o = d === this.pen ? .55 : .85;
+        if (d[0] === d[1]) return `<circle class="mine" cx="${x1}" cy="${y1}" r=".43" fill="none" stroke="var(--draw)" stroke-width=".09" opacity="${o}"/>`;
+        // חץ כצורה אחת: מתחיל ליד שפת הכלי ונגמר במרכז משבצת היעד
+        const len = Math.hypot(x2 - x1, y2 - y1), a = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+        return `<path class="mine" transform="translate(${x1} ${y1}) rotate(${a})" d="M.32-.09H${len - .3}V-.25L${len + .06} 0 ${len - .3} .25V.09H.32z" fill="var(--draw)" opacity="${o}"/>`;
+      }).join('');
+    }
+    _same(a, b) { return a[0] === b[0] && a[1] === b[1]; }
+    clearDraws() { if (this.draws.length) { this.draws = []; this._drawArrows(); } }
 
     _preOn() { return !!(this.premoveColor && this.game && this.game.turn !== this.premoveColor); }
     // עמדה ליצירת מהלכים: בפרי-מוב – אותה עמדה, אבל כאילו התור שלנו
@@ -164,7 +185,17 @@
     }
 
     _down(e) {
-      if (!this.game || !this.interactive) return;
+      if (!this.game || !e.isPrimary) return;
+      if (this.drawMode || e.button === 2) {
+        const q = this.squareAt(e.clientX, e.clientY);
+        if (q < 0) return;
+        this.pen = [q, q];
+        this.el.setPointerCapture(e.pointerId);
+        return this._drawArrows();
+      }
+      if (e.button) return;
+      this.clearDraws();
+      if (!this.interactive) return;
       const s = this.squareAt(e.clientX, e.clientY);
       if (s < 0) return;
       if (this.selected >= 0 && this.selected !== s && this._tryMove(this.selected, s)) return;
@@ -185,6 +216,11 @@
     }
 
     _move(e) {
+      if (this.pen) {
+        const q = this.squareAt(e.clientX, e.clientY);
+        if (q >= 0 && q !== this.pen[1]) { this.pen = [this.pen[0], q]; this._drawArrows(); }
+        return;
+      }
       const d = this.drag;
       if (!d) return;
       const dx = e.clientX - d.x, dy = e.clientY - d.y;
@@ -195,6 +231,13 @@
     }
 
     _up(e) {
+      if (this.pen) {
+        // אותו סימון שוב = מחיקה; שחרור מחוץ ללוח = ביטול
+        const n = this.pen, rest = this.draws.filter((d) => !this._same(d, n));
+        this.pen = null;
+        if (this.squareAt(e.clientX, e.clientY) >= 0) this.draws = rest.length < this.draws.length ? rest : rest.concat([n]);
+        return this._drawArrows();
+      }
       const d = this.drag;
       this.drag = null;
       if (!d || !d.moved) return;

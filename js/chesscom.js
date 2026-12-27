@@ -59,6 +59,7 @@
       const list = (await get(url)).games || [];
       for (const g of list.reverse()) {
         if (g.rules !== 'chess' || !g.pgn || !o.classes.includes(g.time_class)) continue;
+        if (o.skip && o.skip(g.url)) continue;
         if (g.end_time < o.from || g.end_time > o.to) continue;
         out.push(g); if (onGame) onGame(g);
         if (out.length >= o.limit) return out;
@@ -67,5 +68,8 @@
     return out;
   }
 
-  global.ChessCom = { games, parsePgn, describe };
+  // בודק שהשחקן קיים ומחזיר את שמו המדויק
+  const player = async (user) => { const p = await get(BASE + encodeURIComponent(user.toLowerCase())); return p.url ? p.url.split("/").pop() : user; };
+
+  global.ChessCom = { player, games, parsePgn, describe };
 })(window);

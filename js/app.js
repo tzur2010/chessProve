@@ -1,15 +1,26 @@
 // chessProve – מסכים, מצב ושמירה מקומית
 (function () {
   'use strict';
-  const { Chess, Board, Engine, Analysis, Brilliant, ChessCom, Sound } = window;
+  const { Chess, Board, Engine, Analysis, Brilliant, ChessCom, Sound, Account } = window;
   const $app = document.getElementById('app');
   const $ = (s) => $app.querySelector(s);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const mv = Analysis.mv;
 
-  // סימני הסיווג של Chess.com; השמות וההסברים ב-i18n.js
-  const THUMB = '<svg viewBox="0 0 24 24" width="62%" fill="currentColor" aria-hidden="true"><path d="M2 10h4v11H2zM8 21h9.2c.9 0 1.7-.6 1.9-1.5l1.8-7A2 2 0 0 0 19 10h-5l.8-4.2C15 4.2 14.1 2.5 12.6 2.5L8 10z"/></svg>';
-  const ICON = { brilliant: '!!', great: '!', best: '★', excellent: THUMB, good: '✓', tricky: '!?', inaccuracy: '?!', mistake: '?', miss: '✕', blunder: '??' };
+  // סמלי הסיווג: עיצוב משלנו (צורה, צבע וציור), בכוונה שונה מזה של Chess.com. השמות וההסברים ב-i18n.js
+  const svg = (d) => `<svg viewBox="0 0 24 24" width="64%" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const ICON = {
+    brilliant: svg('<path d="M7 4h10l4 6-9 11L3 10z"/><path d="M3 10h18"/>'),       // יהלום
+    great: svg('<path d="M13 2 5 14h6l-1 8 9-13h-6z" fill="currentColor" stroke-width="1.5"/>'), // ברק
+    best: svg('<path d="M3 18V7l5 4 4-7 4 7 5-4v11z" fill="currentColor"/>'),      // כתר
+    excellent: svg('<path d="m2 13 4 4 8-10M11 16l1 1 9-10"/>'),                   // וי כפול
+    good: svg('<path d="m5 13 5 5 9-12"/>'),                                       // וי
+    tricky: svg('<path d="M4 8h9a5 5 0 0 1 0 10H8M12 14l-4 4 4 4"/>'),             // חץ מתפתל
+    inaccuracy: svg('<path d="M3 14c3-6 6-6 9-2s6 4 9-2"/>'),                      // גל
+    mistake: svg('<path d="M12 4v15M6 13l6 6 6-6"/>'),                             // חץ למטה
+    miss: svg('<circle cx="12" cy="12" r="8" stroke-dasharray="6 6.5"/>'),         // עיגול מקווקו
+    blunder: svg('<path d="m4 5 6 6-3 3 8 6M20 4l-7 7"/>'),                        // שבר
+  };
   const mark = (g) => `<span class="mark ${g}">${ICON[g]}</span>`;
   // מספיק טוב כדי לפתור את החידה: עד "טוב" בסולם של Chess.com
   const strongR = (r) => ['brilliant', 'great', 'best', 'excellent', 'good'].includes(r.grade) || (r.grade === 'tricky' && r.loss < 0.05);
@@ -17,7 +28,8 @@
   // ---------- שמירה ----------
   const K = 'chessprove:';
   const read = (k, d) => { try { return JSON.parse(localStorage.getItem(K + k)) || d; } catch (e) { return d; } };
-  const prefs = Object.assign({ user: '', classes: ['rapid', 'blitz', 'bullet'], range: '90', limit: 20, from: '', to: '', sound: true, lang: '' }, read('prefs', {}));
+  const prefs = Object.assign({ user: '', classes: ['rapid', 'blitz', 'bullet', 'daily'], sound: true, lang: '' }, read('prefs', {}));
+  prefs.user = Account.me ? Account.me.chess : ''; // שם המשתמש מגיע מהחשבון
   const savePrefs = () => { try { localStorage.setItem(K + 'prefs', JSON.stringify(prefs)); } catch (e) { /* אין מקום */ } };
   window.Settings = { get: () => ({ sound: prefs.sound }) };
   let db;
@@ -77,13 +89,15 @@
     n.innerHTML = `<button class="logo" data-nav="home" aria-label="chessProve, ${T.home}">chess<b>Prove</b></button>
       <div class="links">${link('home', T.home, 'wide')}${link('mistake', T.mistakes)}${link('brilliant', T.brilliants)}${link('fav', T.favs, 'wide')}</div>
       <button class="nl lang" data-a="lang" lang="${code}" aria-label="${long}"><span class="long">${long}</span><span class="short">${short}</span></button>
-      <button class="icon" data-a="sound" aria-label="${prefs.sound ? T.soundOff : T.soundOn}">${prefs.sound ? '🔊' : '🔇'}</button>`;
+      <button class="icon" data-nav="account" aria-label="${Account.me ? T.account : T.signin}" ${view === 'account' ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></button>`;
   }
   function navTo(id) {
+    if (id === 'account') return go(Account.me ? 'account' : 'signin');
+    if (id !== 'home' && !Account.me) return go('signup');
     if (id !== 'home' && pool(id).length) return openMode(id);
     goHome();
-    if (id !== 'home' && $('#u')) $('#u').focus();
   }
+  function go(v) { clearTimers(); S = null; view = v; note = ''; render(); window.scrollTo(0, 0); const f = $('input'); if (f) f.focus(); }
   function switchLang() {
     prefs.lang = I18N.lang === 'he' ? 'en' : 'he'; savePrefs(); setLang(prefs.lang);
     if (view !== 'play') return render();
@@ -93,6 +107,7 @@
   // ---------- סריקה ----------
   let scan = null; // { total, done, found, brill, err, status }
   function pool(mode) {
+    if (mode === 'sample') return SAMPLES;
     const all = Object.values(db.puzzles).filter((p) => (mode === 'fav' ? db.fav[p.id] : p.type === mode));
     const rank = (p) => { const r = db.res[p.id]; return !r ? 0 : r.solved ? 2 : 1; };
     return all.sort((a, b) => rank(a) - rank(b) || b.meta.end - a.meta.end || a.ply - b.ply);
@@ -101,18 +116,12 @@
 
   async function startScan() {
     const now = Date.now() / 1000, user = prefs.user, t0 = performance.now();
-    let from = now - prefs.range * 86400, to = now;
-    if (prefs.range === 'custom') {
-      from = prefs.from ? new Date(prefs.from + 'T00:00').getTime() / 1000 : 0;
-      to = prefs.to ? new Date(prefs.to + 'T23:59:59').getTime() / 1000 : now;
-    }
     const me = scan = { total: 0, done: 0, skipped: 0, found: 0, brill: 0, loading: true, auto: true };
     render();
     const q = new Analysis.GameQueue();
     const alive = () => scan === me;
-    ChessCom.games(user, { classes: prefs.classes, from, to, limit: prefs.limit, alive }, (g) => {
+    ChessCom.games(user, { classes: prefs.classes, from: 0, to: now, limit: Account.premium() ? 50 : 20, alive, skip: (url) => { if (db.done[url]) me.skipped++; return !!db.done[url]; } }, (g) => {
       if (!alive()) return;
-      if (db.done[g.url]) { me.skipped++; return; }
       me.total++; q.push(g);
     }).catch((e) => { if (me.total) me.partial = true; else me.err = e.code || 'offline'; }).then(() => { me.loading = false; q.close(); if (alive()) progress(); });
     const r = await Analysis.scanGames(q, user, {
@@ -147,54 +156,101 @@
   }
 
   // ---------- מסך הבית ----------
-  let view = 'home', editing = !prefs.user;
+  let view = 'home', note = '', limited = null; // limited = המצב שבו נגמרה המכסה
+  const tcChips = () => `<div class="chips">${Object.entries(T.tc).map(([k, v]) => `<button type="button" class="chip" data-tc="${k}" aria-pressed="${prefs.classes.includes(k)}">${v}</button>`).join('')}</div>`;
+  const field = (id, label, type, auto, hint) => `<div><label for="${id}">${label}</label><input class="field" id="${id}" type="${type}" dir="ltr" autocomplete="${auto}" autocapitalize="off" spellcheck="false" ${hint ? `aria-describedby="${id}h"` : ''}>${hint ? `<p class="hintp" id="${id}h">${hint}</p>` : ''}</div>`;
+  const nav = (v, t, c) => `<button type="button" class="${c || 'btn'}" data-go="${v}">${t}</button>`;
+  const err = () => `<p class="err" id="ferr" role="alert">${note}</p>`;
+  const testNote = () => (Account.test ? `<p class="testmode">${T.testMode}</p>` : '');
+  const foot = () => `<details class="legend"><summary>${T.legend}</summary><ul>${Object.entries(T.grades).map(([k, [n, d]]) => `<li>${mark(k)}<span><b>${n}</b> ${d}</span></li>`).join('')}</ul></details>
+      <p class="foot">${T.foot('<a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">Stockfish</a>')}</p>`;
   function homeHtml() {
-    const known = prefs.user && !editing;
-    const res = Object.values(db.res), solved = res.filter((r) => r.solved).length, first = res.filter((r) => r.firstTry).length;
-    const mode = (id, icon, cls, [t, s]) => { const n = open(id), all = pool(id).length; return `<button class="mode" data-mode="${id}" ${all ? '' : 'disabled'}><span class="mark ${cls}">${icon}</span><span><span class="t">${t}</span><span class="s">${all && !n ? T.allDone : s}</span></span><span class="n num">${n || ''}</span></button>`; };
+    if (!Account.me) {
+      return `<main class="home"><div><h1>${T.h1}</h1><p class="lead">${T.lead}</p></div>
+        <div class="acts">${nav('signup', T.landCta, 'btn main')}${nav('signin', T.haveAcc)}<button class="btn" data-mode="sample">${T.sampleBtn}</button></div>${foot()}</main>`;
+    }
+    const prem = Account.premium(), res = Object.values(db.res), solved = res.filter((r) => r.solved).length, first = res.filter((r) => r.firstTry).length;
+    const mode = (id, icon, cls, [t, s]) => {
+      const n = open(id), all = pool(id).length, lim = !prem && all && id !== 'fav' ? T.leftToday(Math.min(Account.left(id), n || Account.left(id))) : '';
+      return `<button class="mode" data-mode="${id}" ${all ? '' : 'disabled'}><span class="mark ${cls}">${ICON[icon]}</span><span><span class="t">${t}</span><span class="s">${all && !n ? T.allDone : s}</span>${lim ? `<span class="lim">${lim}</span>` : ''}</span><span class="n num">${n || ''}</span></button>`;
+    };
     const played = Object.values(db.played).sort((a, b) => b.meta.end - a.meta.end);
-    const form = `<form id="f" novalidate>
-      <div><label for="u">${T.user}</label><input class="field" id="u" dir="ltr" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(prefs.user)}"><p class="err" id="ferr" role="alert"></p></div>
-      <div><span class="lbl">${T.tcLabel}</span><div class="chips">${Object.entries(T.tc).map(([k, v]) => `<button type="button" class="chip" data-tc="${k}" aria-pressed="${prefs.classes.includes(k)}">${v}</button>`).join('')}</div></div>
-      <div class="row"><div><label for="r">${T.period}</label><select class="field" id="r">${['7', '30', '90', '365', 'custom'].map((v) => `<option value="${v}" ${prefs.range === v ? 'selected' : ''}>${T.ranges[v]}</option>`).join('')}</select></div>
-      <div><label for="l">${T.count}</label><select class="field" id="l">${[10, 20, 50, 100].map((n) => `<option ${prefs.limit === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
-      <div class="row" id="dates" ${prefs.range === 'custom' ? '' : 'hidden style="display:none"'}><div><label for="d1">${T.from}</label><input class="field" type="date" id="d1" value="${prefs.from}"></div><div><label for="d2">${T.to}</label><input class="field" type="date" id="d2" value="${prefs.to}"></div></div>
-      <button class="btn main">${T.submit}</button></form>`;
     return `<main class="home">
-      ${known ? `<div><h1><bdi>${esc(prefs.user)}</bdi></h1><p class="lead">${T.leadUser}</p></div>${scanHtml()}
-        <div class="modes">${mode('mistake', '??', 'blunder', T.modeMistake)}
-        ${mode('brilliant', '!!', 'brilliant', T.modeBrilliant)}
-        ${Object.keys(db.fav).length ? mode('fav', '★', 'great', T.modeFav) : ''}</div>
+      <div><h1><bdi>${esc(prefs.user)}</bdi></h1><p class="lead">${T.leadUser}</p></div>${testNote()}${scanHtml()}
+        <div class="modes">${mode('mistake', 'blunder', 'blunder', T.modeMistake)}
+        ${mode('brilliant', 'brilliant', 'brilliant', T.modeBrilliant)}
+        ${Object.keys(db.fav).length ? mode('fav', 'best', 'best', T.modeFav) : ''}</div>
+        ${prem ? '' : `<div class="plan"><p><b>${T.freePlan}</b> ${T.freeLine}</p>${nav('premium', T.premiumPlan)}</div>`}
         ${res.length ? `<div class="stats num"><div><b>${solved}</b><span>${T.statSolved}</span></div><div><b>${Math.round(first / res.length * 100)}%</b><span>${T.statFirst}</span></div><div><b>${Object.keys(db.done).length}</b><span>${T.statGames}</span></div></div>` : ''}
-        ${played.length ? `<section><h2>${T.playedBr}</h2><ul class="plist">${played.slice(0, 8).map((p) => `<li><a href="${esc(p.meta.url)}" target="_blank" rel="noopener"><bdi class="mv">${esc(p.san)}!!</bdi><span>${T.vs} <bdi>${esc(p.meta.opp)}</bdi></span><span class="d">${T.moveNo(p.move)}, ${dateOf(p.meta.end)}</span></a></li>`).join('')}</ul></section>` : ''}
-        <div class="acts"><button class="btn" data-a="rescan" ${scan && !scan.over && !scan.err ? 'disabled' : ''}>${T.rescan}</button><button class="btn" data-a="edit">${T.edit}</button></div>`
-      : `<div><h1>${T.h1}</h1><p class="lead">${T.lead}</p></div>${scan && scan.err ? scanHtml() : ''}${form}`}
-      <details class="legend"><summary>${T.legend}</summary><ul>${Object.entries(T.grades).map(([k, [n, d]]) => `<li>${mark(k)}<span><b>${n}</b> ${d}</span></li>`).join('')}</ul></details>
-      <p class="foot">${T.foot('<a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">Stockfish</a>')}</p></main>`;
+        ${played.length ? `<section><h2>${T.playedBr}</h2><ul class="plist">${played.slice(0, 8).map((p) => `<li><a href="${esc(p.meta.url)}" target="_blank" rel="noopener"><bdi class="mv">${esc(p.san)}<span class="mini brilliant">${ICON.brilliant}</span></bdi><span>${T.vs} <bdi>${esc(p.meta.opp)}</bdi></span><span class="d">${T.moveNo(p.move)}, ${dateOf(p.meta.end)}</span></a></li>`).join('')}</ul></section>` : ''}
+        <div class="acts"><button class="btn" data-a="rescan" ${scan && !scan.over && !scan.err ? 'disabled' : ''}>${T.moreGames}</button></div>${foot()}</main>`;
   }
+
+  // ---------- חשבון ופרימיום ----------
+  const pages = {
+    signup: () => `<h1>${T.signup}</h1>${testNote()}<form novalidate>${field('u', T.user, 'text', 'off', T.chessHint)}${field('em', T.email, 'email', 'email')}${field('pw', T.pass, 'password', 'new-password', T.passHint)}${err()}<button class="btn main">${T.signup}</button><p class="hintp">${T.stored}</p></form>${nav('signin', T.toSignin, 'link')}`,
+    signin: () => `<h1>${T.signin}</h1>${testNote()}<form novalidate>${field('em', T.email, 'email', 'email')}${field('pw', T.pass, 'password', 'current-password')}${err()}<button class="btn main">${T.signin}</button></form>${nav('reset', T.forgot, 'link')}${nav('signup', T.toSignup, 'link')}`,
+    reset: () => `<h1>${T.forgot}</h1><form novalidate>${field('em', T.email, 'email', 'email')}${err()}<button class="btn main">${T.sendReset}</button></form>${nav('signin', T.toSignin, 'link')}`,
+    account: () => { const a = Account.me, prem = Account.premium(); return `<h1>${T.account}</h1><p class="lead"><bdi>${esc(a.email)}</bdi></p>
+      <div class="plan"><p><b>${prem ? T.premiumPlan : T.freePlan}</b> ${prem ? T.until(dateOf(a.until / 1000)) : T.freeLine}</p>${prem ? '' : nav('premium', T.premiumPlan)}</div>
+      <form novalidate>${field('u', T.user, 'text', 'off')}${err()}<button class="btn">${T.save}</button></form>
+      <div><span class="lbl">${T.tcNote}</span>${tcChips()}</div>
+      <div class="acts"><button class="btn" data-a="signout">${T.signout}</button><button class="btn" data-a="del">${T.del}</button></div>`; },
+    premium: () => {
+      const prem = Account.premium(), url = Account.checkout(), today = limited && pool(limited).some((p) => Account.can(p.type, p.id));
+      return `<h1>${limited ? T.limT : T.pTitle}</h1>${limited ? `<p class="lead">${T.limP(limited === 'brilliant')}</p>` : ''}
+      <section class="offer">${limited ? `<h2>${T.pTitle}</h2>` : ''}<p class="price"><bdi>$4.90</bdi> <span>${T.perMonth}</span></p><p><b class="deal">${T.deal}</b> ${T.regular}</p>
+      <ul>${T.perks.map((x) => `<li>${x}</li>`).join('')}</ul>
+      ${prem ? `<p>${T.have}</p>` : !Account.me ? nav('signup', T.landCta, 'btn main') : url ? `<a class="btn main" href="${esc(url)}" target="_blank" rel="noopener">${T.buy}</a>` : `<button class="btn main" disabled>${T.soon}</button><p class="hintp">${T.soonP}</p>`}</section>
+      <div class="acts">${today ? `<button class="btn" data-a="again">${T.again}</button>` : ''}<button class="btn" data-a="home">${T.homeBtn}</button></div>`;
+    },
+  };
 
   // ---------- מסך החידה ----------
   let S = null, board = null;
-  function openMode(mode, id) {
-    const q = pool(mode); if (!q.length) return;
+  // חידה לדוגמה, בלי חשבון: מלכודת לגאל
+  const SAMPLES = [{ id: 'sample', type: 'brilliant', kind: 'brilliant', fen: 'rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5', ply: 8, prevFen: null, prevUci: null, prev: null, played: { san: 'h3', uci: 'h2h3' }, best: 'f3e5', before: 219, after: 60, alt: 60, sac: { uci: 'f3e5', piece: 'q' },
+    lines: [{ uci: 'f3e5', score: 219, pv: ['f3e5'] }, { uci: 'h2h3', score: 60, pv: ['h2h3'] }], accept: ['g4d1', 'c4f7', 'e8e7', 'c3d5'], meta: { color: 'w', myRating: 1200, oppRating: 1200, end: 0 } }];
+  const free1 = (p) => p.id === 'sample' || Account.can(p.type, p.id);
+  function wall(mode) { go('premium'); limited = mode; render(); }
+  // רושם את החידה במכסה היומית. false = אי אפשר לפתוח אותה עכשיו
+  async function claim(p, mode) {
+    if (p.id === 'sample') return true;
+    try { if (await Account.use(p.type, p.id)) return true; wall(mode); } catch (e) { goHome(); $app.querySelector('.home').insertAdjacentHTML('afterbegin', `<p class="err" role="alert">${T.err[e.code] || T.err.net}</p>`); }
+    return false;
+  }
+  let opening = false;
+  async function openMode(mode, id) {
+    const q = pool(mode); if (!q.length || opening) return;
+    const first = id ? q.find((p) => p.id === id) : q.find((p) => free1(p) && !(db.res[p.id] && db.res[p.id].solved)) || (Account.premium() || mode === 'sample' || open(mode) === 0 ? q.find(free1) : null);
+    if (!first) return wall(mode === 'fav' ? q[0].type : mode);
+    opening = true;
+    const ok = await claim(first, first.type); opening = false;
+    if (!ok) return;
     clearTimers(); markSession();
     view = 'play';
     S = { mode, seen: {}, p: null };
     paintNav();
-    $app.innerHTML = `<main class="play"><header class="top"><button class="icon back" data-a="home">←</button><div class="ctx" id="ctx"></div><button class="icon" id="fav" data-a="fav">☆</button></header>
+    $app.innerHTML = `<main class="play"><header class="top"><button class="icon back" data-a="home">←</button><div class="ctx" id="ctx"></div><button class="icon" id="pen" data-a="pen"><svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M9 5h10v10"/></svg></button><button class="icon" id="snd" data-a="sound"></button><button class="icon" id="fav" data-a="fav" ${mode === 'sample' ? 'hidden' : ''}>☆</button></header>
       <div class="stage"><div class="boardwrap"><div class="eval" id="eval" role="img"><i></i><span class="num"></span></div><div id="board"></div></div><section class="panel" id="panel" aria-live="polite"></section></div></main>`;
     // בהסבר ובניתוח מותר להזיז את שני הצדדים; בחידה רק את הצד שלך
     board = new Board($('#board'), { onMove, canMove: (c) => S.p && (S.state === 'proof' || S.state === 'explore' || c === S.p.meta.color) });
     // נגיעה בלוח באמצע ההדגמה עוצרת אותה
     $('#board').addEventListener('pointerdown', () => { if (S && S.state === 'proof' && S.playing) { clearTimers(); S.playing = false; proofPanel(); lines(S.an, gameAt(S.at).fen()).catch(() => {}); } }, true);
-    loadPuzzle(id && db.puzzles[id] ? db.puzzles[id] : q[0]);
+    loadPuzzle(first);
   }
-  function nextPuzzle() {
-    const q = pool(S.mode);
-    const n = q.find((p) => !S.seen[p.id] && !(db.res[p.id] && db.res[p.id].solved)) || q.find((p) => !S.seen[p.id]);
-    if (n) loadPuzzle(n); else goHome();
+  async function nextPuzzle() {
+    if (S.mode === 'sample') return go(Account.me ? 'home' : 'signup');
+    if (opening) return;
+    const q = pool(S.mode), solved = (p) => db.res[p.id] && db.res[p.id].solved;
+    const rest = q.filter((p) => !S.seen[p.id]).sort((a, b) => (solved(a) ? 1 : 0) - (solved(b) ? 1 : 0));
+    const n = rest.find(free1);
+    if (!n) return rest.length ? wall(rest[0].type) : goHome();
+    clearTimers(); opening = true; const me = S;
+    const ok = await claim(n, n.type); opening = false;
+    if (ok && S === me) loadPuzzle(n);
   }
-  function goHome() { clearTimers(); S = null; view = 'home'; editing = !prefs.user; render(); }
+  function goHome() { go('home'); }
   function clearTimers() { if (S) { clearTimeout(S.timer); S.run = {}; } }
 
   function setEval(n) {
@@ -232,9 +288,19 @@
     const p = S.p, m = p.meta, k = $('.back');
     k.textContent = T.dir === 'rtl' ? '→' : '←'; k.setAttribute('aria-label', T.back);
     $('#fav').setAttribute('aria-label', T.fav);
+    paintSound(); paintPen();
+    if (S.mode === 'sample') { $('#ctx').innerHTML = `<b>${T.sampleCtx}</b><span>${T.samplePlace}</span>`; return; }
     $('#ctx').innerHTML = `<b>${T.vs} <bdi>${esc(m.opp)}</bdi> <bdi class="num">(${m.oppRating})</bdi>, <span class="res-${m.result}" style="display:inline;font-size:inherit">${T.res[m.result]}</span></b><span>${control(m)} · ${dateOf(m.end)} · ${T.moveNo(Math.floor(p.ply / 2) + 1)}${p.clock ? ` · ${T.left(`<bdi>${esc(p.clock.replace(/^0:/, ''))}</bdi>`)}` : ''}</span>`;
     paintFav();
   }
+  function paintSound() { const e = $('#snd'); if (e) { e.textContent = prefs.sound ? '🔊' : '🔇'; e.setAttribute('aria-label', prefs.sound ? T.soundOff : T.soundOn); } }
+  function paintPen() { const e = $('#pen'), on = board.drawMode; e.classList.toggle('on', on); e.setAttribute('aria-pressed', on); e.setAttribute('aria-label', T.draw); e.title = T.draw; }
+  function togglePen() {
+    board.drawMode = !board.drawMode; board.selected = -1; board.render(); paintPen();
+    document.querySelectorAll('.tip').forEach((x) => x.remove());
+    if (board.drawMode) $('#board').insertAdjacentHTML('afterend', `<div class="tip" role="status" dir="${T.dir}">${T.drawTip}</div>`);
+  }
+  const nextT = () => (S.mode === 'sample' ? T.sampleNext : T.next);
   function paintFav() { const f = $('#fav'), on = !!db.fav[S.p.id]; f.textContent = on ? '★' : '☆'; f.classList.toggle('on', on); f.setAttribute('aria-pressed', on); }
 
   // העמדה שלפני המהלך; בטעינה ראשונה היריב משחק את מהלכו האחרון כדי להזכיר את ההקשר
@@ -326,7 +392,7 @@
     const g = posGame(), m = g.move(mv(p.best)), gr = p.type === 'brilliant' ? 'brilliant' : 'best';
     show(g, { animate: true, badge: badge(m.to, gr) }); Sound.forMove(m, g); setEval(p.before);
     panel(() => [`<h2>${mark(gr)}${T.solution(bdi(m.san))}</h2><p>${p.type === 'brilliant' ? sacText() + ' ' : ''}${T.evalIs(ev(p.before))}</p>`,
-      b('proof', p.type === 'brilliant' ? T.proofBr : T.proofGame, 'main') + b('next', T.next)]);
+      b('proof', p.type === 'brilliant' ? T.proofBr : T.proofGame, 'main') + b('next', nextT())]);
   }
 
   // ---------- הוכחה ----------
@@ -451,11 +517,11 @@
   function proofPanel() {
     panel(() => {
       const p = S.v, br = p.type === 'brilliant', gr = br ? 'brilliant' : p.grade || 'blunder', end = S.at >= S.steps.length, done = end || !S.playing;
-      const line = `<div class="line">${S.steps.map((s, i) => `<button data-step="${i + 1}" class="${i + 1 === S.at ? 'cur' : ''} ${i === 0 ? (br ? 'wow' : 'bad') : ''}">${esc(s.san)}${i === 0 && ICON[gr] !== THUMB ? ICON[gr] : ''}</button>`).join('')}</div>`;
+      const line = `<div class="line">${S.steps.map((s, i) => `<button data-step="${i + 1}" class="${i + 1 === S.at ? 'cur' : ''} ${i === 0 ? (br ? 'wow' : 'bad') : ''}">${esc(s.san)}${i === 0 ? `<span class="mini ${gr}">${ICON[gr]}</span>` : ''}</button>`).join('')}</div>`;
       const h = S.best ? `<h2>${T.rightMove(bdi(san(S.p.fen, S.p.best)))}</h2><p>${T.evalIs(ev(S.p.before))}</p>`
         : `<h2>${br ? T.ifTakes : p.mine ? T.whyT(bdi(p.played.san)) : `${mark(gr)}<span>${T.playedT(bdi(p.played.san))}</span>`}</h2><p>${done ? proofText(S.steps) : br ? T.runBr : p.mine ? T.runMine : T.runGame}</p>`;
-      const acts = p.mine ? b('retry', T.retry, 'main') + b('explore', T.analyze) + (S.p.type === 'mistake' ? b('proof', T.proofGame) : '') + b('reveal', T.reveal) + b('next', T.next)
-        : b('next', T.next, 'main') + b('explore', T.analyze) + (S.solvedNow ? '' : b('retry', T.retry)) + (canWhy() ? b('why', T.whyT(bdi(S.last.san))) : '') + (S.solvedNow || S.tries ? b('best', T.bestBtn) : '');
+      const acts = p.mine ? b('retry', T.retry, 'main') + b('explore', T.analyze) + (S.p.type === 'mistake' ? b('proof', T.proofGame) : '') + b('reveal', T.reveal) + b('next', nextT())
+        : b('next', nextT(), 'main') + b('explore', T.analyze) + (S.solvedNow ? '' : b('retry', T.retry)) + (canWhy() ? b('why', T.whyT(bdi(S.last.san))) : '') + (S.solvedNow || S.tries ? b('best', T.bestBtn) : '');
       return [`${h}${line}${done ? `<p class="tip">${T.tryIdeas}</p>` : ''}`, acts, stepRow(S.at, end, b('replay', T.replay))];
     });
   }
@@ -527,7 +593,7 @@
       const line = `<div class="line">${x.moves.map((m, i) => `<button data-step="${i + 1}" class="${i + 1 === x.at ? 'cur' : ''}">${esc(m.san)}${m.r ? `<span class="mini ${m.r.grade}">${ICON[m.r.grade]}</span>` : ''}</button>`).join('')}</div>`;
       const h = !s ? `<h2>${T.xT}</h2><p>${T.xP}</p>` : s.r ? `<h2>${mark(s.r.grade)}<span>${bdi(s.san)}: ${T.grades[s.r.grade][0]}</span></h2><p>${over ? overText(g) : `${s.r.better ? T.xBetter(bdi(s.r.better)) + ' ' : ''}${T.xEval(ev(s.r.score))}`}</p>`
         : x.err ? `<h2>${T.checkFail}</h2><p>${T.xFail}</p>` : `<h2>${T.xRating(bdi(s.san))}</h2><p>${T.xP}</p>`;
-      return [h + line, b('next', T.next, 'main') + b('line', T.xLine) + (S.solvedNow ? '' : b('retry', T.retry)) + b('free', T.freeBtn),
+      return [h + line, b('next', nextT(), 'main') + b('line', T.xLine) + (S.solvedNow ? '' : b('retry', T.retry)) + b('free', T.freeBtn),
         stepRow(x.at, x.at >= x.moves.length, `<button class="btn" data-a="xbest" ${over ? 'disabled' : ''}>${T.xBest}</button>`)];
     });
   }
@@ -549,7 +615,7 @@
   }
   function freePanel(t) {
     const g = S.g, base = S.base;
-    panel(() => [`<h2>${T.freeT}</h2><p>${t()}</p>`, b('next', T.next, 'main') + `<button class="btn" data-a="undo" ${g.history.length <= base ? 'disabled' : ''}>${T.undo}</button>` + b('free', T.restart)]);
+    panel(() => [`<h2>${T.freeT}</h2><p>${t()}</p>`, b('next', nextT(), 'main') + `<button class="btn" data-a="undo" ${g.history.length <= base ? 'disabled' : ''}>${T.undo}</button>` + b('free', T.restart)]);
   }
   function freeEval() { const run = S.run; engine().go(S.g.fen(), { nodes: 150000 }).then((r) => { if (S && S.run === run) setEval(r.score); }, () => {}); }
   function freeMove(m) {
@@ -578,60 +644,91 @@
 
   // ---------- ציור ואירועים ----------
   function render() {
+    if (view === 'account' && !Account.me) view = 'signin';
+    if (view !== 'premium') limited = null;
     paintNav();
-    if (view === 'home') {
-      const focus = document.activeElement && document.activeElement.id, typed = $('#u') && $('#u').value;
-      $app.innerHTML = homeHtml();
-      if (typed && $('#u')) $('#u').value = typed;
-      if (focus && document.getElementById(focus)) document.getElementById(focus).focus();
-    } else if (view === 'wait') $app.innerHTML = `<main class="wait"><h2>${T.waitTitle}</h2><div id="scan">${scanHtml()}</div></main>`;
+    const keep = {}, focus = document.activeElement && document.activeElement.id;
+    $app.querySelectorAll('input').forEach((i) => { keep[i.id] = i.value; });
+    const legend = $('.legend') && $('.legend').open;
+    if (view === 'home') { $app.innerHTML = homeHtml(); if (legend) $('.legend').open = true; }
+    else if (view === 'wait') $app.innerHTML = `<main class="wait"><h2>${T.waitTitle}</h2><div id="scan">${scanHtml()}</div></main>`;
+    else $app.innerHTML = `<main class="home form">${pages[view]()}</main>`;
+    if (view === 'account') $('#u').value = Account.me.chess;
+    for (const id in keep) { const e = document.getElementById(id); if (e && keep[id]) e.value = keep[id]; }
+    if (focus && document.getElementById(focus)) document.getElementById(focus).focus();
   }
-  function submit() {
-    const u = $('#u').value.trim().replace(/^@/, '').replace(/^.*chess\.com\/(member\/)?/i, '').replace(/\/.*$/, '');
-    const fail = (k) => { $('#ferr').textContent = T.err[k]; };
-    if (!/^[\w-]{2,30}$/.test(u)) { $('#u').focus(); return fail('name'); }
-    if (!prefs.classes.length) return fail('classes');
-    if (prefs.range === 'custom' && prefs.from && prefs.to && prefs.from > prefs.to) return fail('dates');
-    Analysis.stopScan(); scan = null;
-    prefs.user = u; savePrefs(); loadDb(); editing = false; view = 'wait';
-    startScan();
+  // נכנסים לחשבון: טוענים את הנתונים של השחקן ומתחילים לנתח אם אין חידות
+  function enterApp() {
+    prefs.user = Account.me.chess; savePrefs(); Analysis.stopScan(); scan = null; loadDb();
+    if (!prefs.user) return go('account');
+    if (Object.keys(db.puzzles).length) return goHome();
+    view = 'wait'; startScan();
+  }
+  async function submit(btn) {
+    const val = (id) => $('#' + id).value.trim(), at = view;
+    const ok = (t) => { const e = $('#ferr'); e.textContent = t; e.className = 'hintp'; };
+    const say = (k, id) => { note = T.err[k]; $('#ferr').className = 'err'; $('#ferr').textContent = note; if (id) $('#' + id).focus(); };
+    const u = $('#u') ? val('u').replace(/^@/, '').replace(/^.*chess\.com\/(member\/)?/i, '').replace(/\/.*$/, '') : null, em = $('#em') ? val('em').toLowerCase() : null, pw = $('#pw') ? $('#pw').value : null;
+    if (u !== null && !/^[\w-]{2,30}$/.test(u)) return say('name', 'u');
+    if (em !== null && !/^\S+@\S+\.\S+$/.test(em)) return say('email', 'em');
+    if (at === 'signup' && pw.length < 8) return say('pass', 'pw');
+    if (at === 'signin' && !pw) return say('login', 'pw');
+    btn.disabled = true; $('#ferr').textContent = T.working;
+    try {
+      if (at === 'signup') { await Account.signUp(em, pw, await ChessCom.player(u), I18N.lang); return enterApp(); }
+      if (at === 'signin') { await Account.signIn(em, pw); return enterApp(); }
+      if (at === 'reset') { await Account.reset(em); if (view === at) ok(T.resetSent); }
+      if (at === 'account') { const old = Account.me.chess; await Account.setChess(await ChessCom.player(u)); if (old !== Account.me.chess) return enterApp(); if (view === at) ok(T.saved); }
+    } catch (e) { if (view === at) say(T.err[e.code] ? e.code : 'net'); }
+    btn.disabled = false;
+  }
+  function signOut() { Analysis.stopScan(); scan = null; Account.signOut(); prefs.user = ''; savePrefs(); loadDb(); goHome(); }
+  async function delAccount() {
+    const x = $('[data-a=del]');
+    if (!x.dataset.sure) { x.dataset.sure = 1; x.textContent = T.delSure; x.classList.add('danger'); return; }
+    x.disabled = true;
+    const key = K + 'u:' + prefs.user.toLowerCase();
+    try { await Account.remove(); localStorage.removeItem(key); signOut(); } catch (e) { x.disabled = false; $('#ferr').textContent = T.err[e.code] || T.err.net; }
   }
   const ACT = {
     home: goHome, next: nextPuzzle, hint, reveal, proof, why, free, undo: undoFree, best: showBest, explore, xbest: xBest, line: () => demo(S.v), lang: switchLang, stop: stopScan,
     retry: () => solveState(false), replay: () => playFrom(0), back: () => manual(-1), fwd: () => manual(1),
     fav: () => { const id = S.p.id; if (db.fav[id]) delete db.fav[id]; else db.fav[id] = 1; save(); paintFav(); },
-    sound: () => { prefs.sound = !prefs.sound; savePrefs(); paintNav(); },
-    edit: () => { editing = true; render(); $('#u').focus(); },
+    pen: togglePen,
+    sound: () => { prefs.sound = !prefs.sound; savePrefs(); paintSound(); },
+    signout: signOut, del: delAccount, again: () => { const m = limited, p = pool(m).find(free1); if (p) openMode(m, p.id); },
     rescan: () => { view = 'home'; startScan(); },
   };
   document.addEventListener('click', (e) => {
     const t = e.target.closest('button'); if (!t || t.disabled) return;
     if (t.dataset.a) ACT[t.dataset.a]();
     else if (t.dataset.nav) navTo(t.dataset.nav);
+    else if (t.dataset.go) go(t.dataset.go);
     else if (t.dataset.mode) openMode(t.dataset.mode);
     else if (t.dataset.step && S.state === 'explore') xShow(+t.dataset.step, false);
     else if (t.dataset.step) { clearTimers(); S.playing = false; stepTo(+t.dataset.step, false, S.run); }
     else if (t.dataset.tc) {
       const k = t.dataset.tc, on = prefs.classes.includes(k);
+      if (on && prefs.classes.length === 1) return; // חייב להישאר קצב אחד
       prefs.classes = on ? prefs.classes.filter((x) => x !== k) : prefs.classes.concat(k);
       t.setAttribute('aria-pressed', !on); savePrefs();
     }
   });
-  $app.addEventListener('change', (e) => {
-    const { id, value } = e.target;
-    if (id === 'r') { prefs.range = value; const d = $('#dates'); d.hidden = value !== 'custom'; d.style.display = d.hidden ? 'none' : ''; }
-    if (id === 'l') prefs.limit = +value;
-    if (id === 'd1') prefs.from = value;
-    if (id === 'd2') prefs.to = value;
-    savePrefs();
-  });
-  $app.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
+  $app.addEventListener('submit', (e) => { e.preventDefault(); const x = e.target.querySelector('.btn'); if (!x.disabled) submit(x); });
   document.addEventListener('keydown', (e) => {
     if (!S || (S.state !== 'proof' && S.state !== 'explore')) return;
     if (e.key === 'ArrowRight') manual(1); else if (e.key === 'ArrowLeft') manual(-1);
   });
 
+  if (Account.me && !prefs.user) view = 'account';
   render();
+  // ברקע: מעדכנים מהשרת פרימיום, מכסה ושם משתמש
+  function sync() {
+    if (!Account.me) return;
+    Account.refresh().then(() => { if (Account.me && Account.me.chess !== prefs.user) enterApp(); else if (view === 'home' || view === 'premium') render(); }, (e) => { if (e.code === 'gone') { signOut(); go('signin'); note = T.err.gone; render(); } });
+  }
+  sync();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
   window.App = { get S() { return S; }, get db() { return db; }, get scan() { return scan; }, openMode, buildLine };
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 })();
