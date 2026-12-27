@@ -32,7 +32,9 @@ service cloud.firestore {
     }
     // ספירת כניסות (js/stats.js): רק היום הנוכחי, וכל מספר יכול לעלות ב-1 לכל היותר. אלה סכומים בלבד, ולכן מותר לקרוא
     function step(n, o) {
-      return n.keys().hasOnly(['v', 'u', 's']) && n.v is int && n.u is int && n.s is int
+      return n.keys().hasOnly(['v', 'u', 's', 'r', 'd']) && n.v is int && n.u is int && n.s is int
+        && n.get('r', 0) is int && n.get('d', 0) is int
+        && (n.get('r', 0) - o.get('r', 0)) in [0, 1] && (n.get('d', 0) - o.get('d', 0)) in [0, 1]
         && (n.v - o.v) in [0, 1] && (n.u - o.u) in [0, 1] && (n.s - o.s) in [0, 1];
     }
     match /stats/{day} {

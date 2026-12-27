@@ -17,16 +17,16 @@
 
   const day = (d) => `${+d.slice(6)}.${+d.slice(4, 6)}`;
   function paint(note) {
-    const { days, inbox, users } = data, today = new Date().toISOString().slice(0, 10).replace(/-/g, ''), t = days.find((d) => d.id === today) || { v: 0, u: 0, s: 0 };
+    const { days, inbox, users } = data, today = new Date().toISOString().slice(0, 10).replace(/-/g, ''), t = days.find((d) => d.id === today) || { v: 0, u: 0, s: 0, r: 0, d: 0 };
     const sum = (k) => days.reduce((a, d) => a + d[k], 0), rated = inbox.filter((m) => m.stars), avg = rated.length ? (rated.reduce((a, m) => a + m.stars, 0) / rated.length).toFixed(1) : '';
     const fresh = inbox.filter((m) => m.at > seen).length;
     const when = (t) => (t ? new Date(t).toLocaleString('he-IL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
-    const box = (x) => `<div class="stats num"><div><b>${x.v}</b><span>כניסות</span></div><div><b>${x.u}</b><span>מכשירים</span></div><div><b>${x.s}</b><span>הרשמות</span></div></div>`;
+    const box = (x) => `<div class="stats num"><div><b>${x.v}</b><span>כניסות</span></div><div><b>${x.u}</b><span>מכשירים</span></div><div><b>${x.s}</b><span>הרשמות</span></div><div><b>${x.r}</b><span>חזרו</span></div><div><b>${x.d}</b><span>אימונים</span></div></div>`;
     el.innerHTML = `<div class="plan"><h1>אתר הניהול</h1><button class="btn" data-a="load">רענן</button></div><p class="err" role="alert">${note || ''}</p>
       <section><h2>היום</h2>${box(t)}</section>
-      ${days.length > 1 ? `<section><h2>מההתחלה</h2>${box({ v: sum('v'), u: sum('u'), s: sum('s') })}
-        <table class="days num"><tr><th>יום</th><th>כניסות</th><th>מכשירים</th><th>הרשמות</th></tr>${days.slice(0, 14).map((d) => `<tr><td>${day(d.id)}</td><td>${d.v}</td><td>${d.u}</td><td>${d.s}</td></tr>`).join('')}</table></section>` : ''}
-      <p class="foot">יום חדש מתחיל ב-02:00 בלילה (ב-03:00 בשעון קיץ).</p>
+      ${days.length > 1 ? `<section><h2>מההתחלה</h2>${box({ v: sum('v'), u: sum('u'), s: sum('s'), r: sum('r'), d: sum('d') })}
+        <table class="days num"><tr><th>יום</th><th>כניסות</th><th>מכשירים</th><th>הרשמות</th><th>חזרו</th><th>אימונים</th></tr>${days.slice(0, 14).map((d) => `<tr><td>${day(d.id)}</td><td>${d.v}</td><td>${d.u}</td><td>${d.s}</td><td>${d.r}</td><td>${d.d}</td></tr>`).join('')}</table></section>` : ''}
+      <p class="foot"><b>חזרו</b>: מכשירים שכבר ביקרו באתר ביום אחר. <b>אימונים</b>: כמה אימונים יומיים הסתיימו.</p><p class="foot">יום חדש מתחיל ב-02:00 בלילה (ב-03:00 בשעון קיץ).</p>
       <section><h2>חוות דעת (${inbox.length})${fresh ? ` <span class="new">${fresh} חדשות</span>` : ''}</h2>${avg ? `<p class="lead">ממוצע: <b class="st">${avg} ★</b> מתוך ${rated.length} דירוגים</p>` : ''}
       ${inbox.length ? `<ul class="inbox">${inbox.map((m, i) => `<li><p class="meta">${m.stars ? `<span class="st" aria-label="${m.stars} מתוך 5">${'★'.repeat(m.stars)}<i>${'★'.repeat(5 - m.stars)}</i></span>` : '<span>בלי דירוג</span>'}<span>${when(m.at)}</span>${m.at > seen ? '<span class="new">חדש</span>' : ''}</p>
         ${m.text ? `<p class="text" dir="auto">${esc(m.text)}</p>` : ''}<p class="meta">${m.email ? `<bdi>${esc(m.email)}</bdi>` : '<span>לא השאירו מייל</span>'}<button class="link" data-del="${i}">מחק</button></p></li>`).join('')}</ul>` : '<p class="lead">עוד אין חוות דעת.</p>'}</section>

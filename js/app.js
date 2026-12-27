@@ -27,6 +27,7 @@
   let db;
   function loadDb() {
     db = Object.assign({ puzzles: {}, done: {}, res: {}, fav: {}, played: {}, kpi: { sessions: [], first: [] } }, prefs.user ? read('u:' + prefs.user.toLowerCase(), {}) : {});
+    Training.init(db, Training.today());
   }
   function save() {
     if (!prefs.user) return;
@@ -34,7 +35,7 @@
     for (let i = 0; i < 6; i++) {
       try { localStorage.setItem(key, JSON.stringify(db)); return; } catch (e) {
         // האחסון מלא: מפנים חידות ישנות שכבר נפתרו ולא סומנו כמועדפות
-        const old = Object.values(db.puzzles).filter((p) => db.res[p.id] && db.res[p.id].solved && !db.fav[p.id]).sort((a, b) => a.meta.end - b.meta.end);
+        const old = Object.values(db.puzzles).filter((p) => db.res[p.id] && db.res[p.id].solved && !db.fav[p.id]).sort((a, b) => (db.srs[a.id] ? 1 : 0) - (db.srs[b.id] ? 1 : 0) || a.meta.end - b.meta.end);
         if (!old.length) return;
         old.slice(0, Math.ceil(old.length / 3)).forEach((p) => delete db.puzzles[p.id]);
       }
@@ -104,19 +105,30 @@
   let scan = null; // { total, done, found, brill, err, status }
   function pool(mode) {
     if (mode === 'sample') return SAMPLES;
+    if (mode === 'daily') { const d = daily(); return d.ids.filter((id) => !d.done[id]).map((id) => db.puzzles[id]); }
     const all = Object.values(db.puzzles).filter((p) => (mode === 'fav' ? db.fav[p.id] : p.type === mode && p.meta.tc !== 'bullet'));
     const rank = (p) => { const r = db.res[p.id]; return !r ? 0 : r.solved ? 2 : 1; };
     return all.sort((a, b) => rank(a) - rank(b) || b.meta.end - a.meta.end || a.ply - b.ply);
   }
+  // האימון של היום. בתוכנית החינמית הגודל שווה למכסה: 2 טעויות ובריליאנט
+  function daily() {
+    const prem = Account.premium();
+    return Training.plan(db, { mistakes: pool('mistake'), brilliants: pool('brilliant'), m: prem ? 4 : 2, b: 1, fill: prem }, Training.today());
+  }
   const open = (mode) => pool(mode).filter((p) => !(db.res[p.id] && db.res[p.id].solved)).length;
 
-  async function startScan() {
+  // בכניסה לאתר: בודק בשקט רק משחקים חדשים, לכל היותר פעם בשעתיים
+  function checkNew() {
+    if (!Account.me || !prefs.user || view !== 'home' || (scan && !scan.over && !scan.err) || !Object.keys(db.done).length) return;
+    if (Date.now() - (db.lastScan || 0) > 72e5) startScan(true);
+  }
+  async function startScan(quiet) {
     const now = Date.now() / 1000, user = prefs.user, t0 = performance.now();
-    const me = scan = { total: 0, done: 0, skipped: 0, found: 0, brill: 0, loading: true, auto: true };
-    render();
+    const me = scan = { total: 0, done: 0, skipped: 0, found: 0, brill: 0, loading: true, auto: !quiet, quiet: quiet === true };
+    if (quiet) progress(); else render();
     const q = new Analysis.GameQueue();
     const alive = () => scan === me;
-    ChessCom.games(user, { classes: prefs.classes, from: 0, to: now, limit: Account.premium() && !matchMedia('(pointer:coarse)').matches ? 50 : 20, alive, skip: (url) => { if (db.done[url]) me.skipped++; return !!db.done[url]; } }, (g) => {
+    ChessCom.games(user, { classes: prefs.classes, from: quiet ? (db.lastScan || Date.now() - 6048e5) / 1000 : 0, to: now, limit: Account.premium() && !matchMedia('(pointer:coarse)').matches ? 50 : 20, alive, skip: (url) => { if (db.done[url]) me.skipped++; return !!db.done[url]; } }, (g) => {
       if (!alive()) return;
       me.total++; q.push(g);
     }).catch((e) => { if (me.total) me.partial = true; else me.err = e.code || 'offline'; }).then(() => { me.loading = false; q.close(); if (alive()) progress(); });
@@ -135,12 +147,13 @@
     if (!alive()) return;
     me.over = true; me.failed = r.failed;
     if (r.e) me.err = 'engine';
+    if (!me.err && !me.partial) { db.lastScan = now * 1000; save(); }
     if (view === 'wait') { view = 'home'; render(); } else progress();
   }
   function stopScan() { Analysis.stopScan(); scan = null; view = 'home'; render(); }
 
   function scanHtml() {
-    const s = scan; if (!s) return '';
+    const s = scan; if (!s || (s.quiet && !s.total)) return '';
     if (s.err) return `<div class="scan" role="alert"><p class="err">${T.err[s.err]}</p></div>`;
     if (s.over) return `<div class="scan" role="status"><p>${s.total ? T.scanDone(s.done, s.found - s.brill, s.brill, s.failed, s.partial) : s.skipped ? T.scanNoneNew : T.scanNone}</p></div>`;
     const f = s.total ? s.done / s.total : 0;
@@ -162,6 +175,12 @@
   const foot = () => `<a class="btn fb" href="#contact"><span class="st">★</span>${T.fbBtn}</a><details class="legend"><summary>${T.legend}</summary><ul>${Object.entries(T.grades).map(([k, [n, d]]) => `<li>${mark(k)}<span><b>${n}</b> ${d}</span></li>`).join('')}</ul></details>
       <p class="foot">${T.foot('<a href="https://github.com/nmrugg/stockfish.js/tree/v19.0.2" target="_blank" rel="noopener">Stockfish</a>')}</p>
       <p class="foot links2"><a href="#privacy">${L().privacy}</a><a href="#terms">${L().terms}</a><a href="#contact">${L().contact}</a></p>`;
+  const dots = (day) => `<div class="dots" role="img" aria-label="${T.dProg(Object.keys(day.done).length, day.ids.length)}">${day.ids.map((id) => `<i class="${['', 'ok', 'no'][day.done[id] || 0]}"></i>`).join('')}</div>`;
+  function phasesHtml() {
+    const f = Training.phases(pool('mistake')); if (f.n < 6) return '';
+    const pc = (x) => Math.round(x / f.n * 100);
+    return `<section class="phases"><h2>${T.phT}</h2>${['open', 'mid', 'end'].map((k) => `<div><span>${T.ph[k]}</span><span class="bar"><i style="width:${pc(f[k])}%"></i></span><b class="num">${pc(f[k])}%</b></div>`).join('')}<p class="hintp">${T.phN(f.n)}${pc(f.low) >= 25 ? ' ' + T.phLow(pc(f.low)) : ''}</p></section>`;
+  }
   function homeHtml() {
     if (!Account.me) {
       return `<main class="home"><div><h1>${T.h1}</h1><p class="lead">${T.lead}</p></div>
@@ -172,15 +191,17 @@
       const n = open(id), all = pool(id).length, lim = !prem && all && id !== 'fav' ? T.leftToday(Math.min(Account.left(id), n || Account.left(id))) : '';
       return `<button class="mode" data-mode="${id}" ${all ? '' : 'disabled'}><span class="mark ${cls}">${ICON[icon]}</span><span><span class="t">${t}</span><span class="s">${all && !n ? T.allDone : s}</span>${lim ? `<span class="lim">${lim}</span>` : ''}</span><span class="n num">${n || ''}</span></button>`;
     };
+    const day = daily(), left = day.ids.filter((id) => !day.done[id]).length, sn = Training.streak(db, Training.today()), any = Object.keys(db.puzzles).length;
+    const dailyCard = !any ? '' : `<section class="daily"><div class="dh"><h2>${T.dTitle}</h2>${sn ? `<span class="streak">🔥 ${T.streak(sn)}</span>` : ''}</div>${day.ids.length ? dots(day) : ''}<p>${!day.ids.length ? T.dNone : !left ? T.dDone : T.dLead(left, day.ids.length)}</p>${left ? `<button class="btn main" data-mode="daily">${left < day.ids.length ? T.dGo : T.dStart}</button>` : ''}</section>`;
     const played = Object.values(db.played).filter((p) => p.meta.tc !== 'bullet').sort((a, b) => b.meta.end - a.meta.end);
     return `<main class="home">
-      <div><h1><bdi>${esc(prefs.user)}</bdi></h1><p class="lead">${T.leadUser}</p></div>${testNote()}${scanHtml()}
+      <div><h1><bdi>${esc(prefs.user)}</bdi></h1><p class="lead">${T.leadUser}</p></div>${testNote()}${dailyCard}${scanHtml()}
         <div class="modes">${mode('mistake', 'blunder', 'blunder', T.modeMistake)}
         ${mode('brilliant', 'brilliant', 'brilliant', T.modeBrilliant)}
         ${Object.keys(db.fav).length ? mode('fav', 'best', 'best', T.modeFav) : ''}</div>
         ${prem ? '' : `<div class="plan"><p><b>${T.freePlan}</b> ${T.freeLine}</p>${nav('premium', T.premiumPlan)}</div>`}
         ${res.length ? `<div class="stats num"><div><b>${solved}</b><span>${T.statSolved}</span></div><div><b>${Math.round(first / res.length * 100)}%</b><span>${T.statFirst}</span></div><div><b>${Object.keys(db.done).length}</b><span>${T.statGames}</span></div></div>` : ''}
-        ${played.length ? `<section><h2>${T.playedBr}</h2><ul class="plist">${played.slice(0, 8).map((p) => `<li><a href="${esc(p.meta.url)}" target="_blank" rel="noopener"><bdi class="mv">${esc(p.san)}<span class="mini brilliant">${ICON.brilliant}</span></bdi><span>${T.vs} <bdi>${esc(p.meta.opp)}</bdi></span><span class="d">${T.moveNo(p.move)}, ${dateOf(p.meta.end)}</span></a></li>`).join('')}</ul></section>` : ''}
+        ${phasesHtml()}${played.length ? `<section><h2>${T.playedBr}</h2><ul class="plist">${played.slice(0, 8).map((p) => `<li><a href="${esc(p.meta.url)}" target="_blank" rel="noopener"><bdi class="mv">${esc(p.san)}<span class="mini brilliant">${ICON.brilliant}</span></bdi><span>${T.vs} <bdi>${esc(p.meta.opp)}</bdi></span><span class="d">${T.moveNo(p.move)}, ${dateOf(p.meta.end)}</span></a></li>`).join('')}</ul></section>` : ''}
         <div class="acts"><button class="btn" data-a="rescan" ${scan && !scan.over && !scan.err ? 'disabled' : ''}>${T.moreGames}</button></div>${foot()}</main>`;
   }
 
@@ -188,6 +209,11 @@
   const legal = (k, list) => `<h1>${L()[k]}</h1><p class="hintp">${L().updated} <bdi>${dateOf(Date.parse(LEGAL.date) / 1000)}</bdi></p>${list.map(([h, p]) => `<section><h2>${h}</h2><p>${p}</p></section>`).join('')}<div class="acts"><button class="btn" data-a="home">${T.homeBtn}</button></div>`;
   let stars = 0; // הדירוג שנבחר בטופס חוות הדעת
   const pages = {
+    done: () => {
+      const day = daily(), n = day.ids.length, ok = day.ids.filter((id) => day.done[id] === 1).length, back = Training.dueOn(db, Training.today() + 1), sn = Training.streak(db, Training.today()), more = open('mistake');
+      return `<div class="fin"><p class="big num">🔥 ${sn}</p><h1>${T.fT}</h1><p class="lead">${T.fStreak(sn)}</p>${dots(day)}<p>${T.fScore(ok, n)}</p>${back ? `<p class="hintp">${T.fBack(back)}</p>` : ''}</div>
+      <div class="acts"><button class="btn main" data-a="home">${T.homeBtn}</button>${more ? `<button class="btn" data-mode="mistake">${T.fMore}</button>` : ''}</div>`;
+    },
     privacy: () => legal('privacy', L().P),
     contact: () => `<h1>${L().contact}</h1><p class="lead">${T.cLead}</p><form novalidate><div><span class="lbl">${T.cStars}</span><div class="stars" role="group" aria-label="${T.cStars}">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-star="${n}" class="${n <= stars ? 'on' : ''}" aria-pressed="${n === stars}" aria-label="${T.starN(n)}">★</button>`).join('')}</div></div><div><label for="msg">${T.cMsg}</label><textarea class="field" id="msg" rows="6" maxlength="1990"></textarea></div>${field('cem', T.cMail, 'email', 'email')}${err()}<button class="btn main">${T.cSend}</button></form>`,
     terms: () => legal('terms', L().T),
@@ -225,8 +251,8 @@
   let opening = false;
   async function openMode(mode, id) {
     const q = pool(mode); if (!q.length || opening) return;
-    const first = id ? q.find((p) => p.id === id) : q.find((p) => free1(p) && !(db.res[p.id] && db.res[p.id].solved)) || (Account.premium() || mode === 'sample' || open(mode) === 0 ? q.find(free1) : null);
-    if (!first) return wall(mode === 'fav' ? q[0].type : mode);
+    const first = id ? q.find((p) => p.id === id) : mode === 'daily' ? q.find(free1) : q.find((p) => free1(p) && !(db.res[p.id] && db.res[p.id].solved)) || (Account.premium() || mode === 'sample' || open(mode) === 0 ? q.find(free1) : null);
+    if (!first) return wall(mode === 'fav' || mode === 'daily' ? q[0].type : mode);
     opening = true;
     const ok = await claim(first, first.type); opening = false;
     if (!ok) return;
@@ -244,6 +270,7 @@
   }
   async function nextPuzzle() {
     if (S.mode === 'sample') return go(Account.me ? 'home' : 'signup');
+    if (S.mode === 'daily' && Training.complete(db.day)) return go('done');
     if (opening) return;
     const q = pool(S.mode), solved = (p) => db.res[p.id] && db.res[p.id].solved;
     const rest = q.filter((p) => !S.seen[p.id]).sort((a, b) => (solved(a) ? 1 : 0) - (solved(b) ? 1 : 0));
@@ -283,7 +310,7 @@
 
   function loadPuzzle(p) {
     clearTimers();
-    Object.assign(S, { p, seen: { ...S.seen, [p.id]: 1 }, hints: 0, tries: 0, last: null, pev: {}, an: {}, x: null, solvedNow: false, playing: false });
+    Object.assign(S, { p, seen: { ...S.seen, [p.id]: 1 }, hints: 0, tries: 0, last: null, pev: {}, an: {}, x: null, solvedNow: false, playing: false, graded: false, again: !!db.srs[p.id] });
     paintCtx();
     solveState(true);
   }
@@ -303,7 +330,7 @@
     document.querySelectorAll('.tip').forEach((x) => x.remove());
     if (board.drawMode) $('#board').insertAdjacentHTML('afterend', `<div class="tip" role="status" dir="${T.dir}">${T.drawTip}</div>`);
   }
-  const nextT = () => (S.mode === 'sample' ? T.sampleNext : T.next);
+  const nextT = () => (S.mode === 'sample' ? T.sampleNext : S.mode === 'daily' && Training.complete(db.day) ? T.finish : T.next);
   function paintFav() { const f = $('#fav'), on = !!db.fav[S.p.id]; f.textContent = on ? '★' : '☆'; f.classList.toggle('on', on); f.setAttribute('aria-pressed', on); }
 
   // העמדה שלפני המהלך; בטעינה ראשונה היריב משחק את מהלכו האחרון כדי להזכיר את ההקשר
@@ -324,7 +351,7 @@
     setEval(p.before);
     panel(() => {
       const col = T.color[p.meta.color];
-      return [p.type === 'brilliant' ? `<h2>${mark('brilliant')}${T.askBrT}</h2><p>${T.askBr(col)}</p>` : `<h2>${T.askT}</h2><p>${T.ask(p.kind === 'miss', col)}</p>`,
+      return [p.type === 'brilliant' ? `<h2>${mark('brilliant')}${T.askBrT}</h2><p>${T.askBr(col)}</p>` : `<h2>${T.askT}</h2><p>${S.again ? T.askAgain(col) : T.ask(p.kind === 'miss', col)}</p>`,
         `<button class="btn" data-a="hint" ${S.hintShown === 2 ? 'disabled' : ''}>${S.hintShown ? T.hint2 : T.hint}</button>` + b('reveal', T.reveal) + b('next', T.skip)];
     });
   }
@@ -342,6 +369,7 @@
     const id = S.p.id, was = db.res[id];
     const r = db.res[id] = was || { grade, firstTry: ok && !S.hints, hints: S.hints, solved: false };
     if (ok && !r.solved) { r.solved = true; r.at = Date.now(); markSession().solved++; }
+    if (!S.graded && S.mode !== 'sample') { S.graded = true; if (Training.answer(db, id, ok && !S.hints, Training.today())) Stats.daily(); }
     save();
   }
 
@@ -666,7 +694,7 @@
   function enterApp() {
     prefs.user = Account.me.chess; savePrefs(); Analysis.stopScan(); scan = null; loadDb();
     if (!prefs.user) return go('account');
-    if (Object.keys(db.puzzles).length) return goHome();
+    if (Object.keys(db.puzzles).length) { goHome(); return checkNew(); }
     view = 'wait'; startScan();
   }
   function paintStars() { $app.querySelectorAll('[data-star]').forEach((x) => { x.className = +x.dataset.star <= stars ? 'on' : ''; x.setAttribute('aria-pressed', +x.dataset.star === stars); }); }
@@ -752,8 +780,8 @@
     if (!Account.me) return;
     Account.refresh().then(() => { if (Account.me && Account.me.chess !== prefs.user) enterApp(); else if (view === 'home' || view === 'premium') render(); }, (e) => { if (e.code === 'gone') { signOut(); go('signin'); note = T.err.gone; render(); } });
   }
-  sync();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+  sync(); checkNew();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { sync(); if (view === 'home') render(); checkNew(); } });
   window.App = { get S() { return S; }, get db() { return db; }, get scan() { return scan; }, openMode, buildLine };
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 })();

@@ -114,7 +114,7 @@
     }
     const n = (f) => +((f && f.integerValue) || 0);
     return {
-      stats: async () => (await all('stats')).map((d) => ({ id: d.name.split('/').pop(), v: n(d.fields.v), u: n(d.fields.u), s: n(d.fields.s) })).sort((a, b) => (a.id < b.id ? 1 : -1)),
+      stats: async () => (await all('stats')).map((d) => ({ id: d.name.split('/').pop(), v: n(d.fields.v), u: n(d.fields.u), s: n(d.fields.s), r: n(d.fields.r), d: n(d.fields.d) })).sort((a, b) => (a.id < b.id ? 1 : -1)),
       users: async () => (await all('users')).map((d) => ({ chess: d.fields && d.fields.chess ? d.fields.chess.stringValue : '', email: d.fields && d.fields.email ? d.fields.email.stringValue : '', at: Date.parse(d.createTime) || 0 })).sort((a, b) => b.at - a.at),
       inbox: async () => (await all('contact')).map((d) => {
         const f = d.fields || {}, t = f.text ? f.text.stringValue : '', m = /^(★*)☆*(?: |$)/.exec(t), r = m && /^[★☆]{5}/.test(t);

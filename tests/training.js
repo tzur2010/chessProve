@@ -1,0 +1,30 @@
+// בדיקות לאימון היומי. שימוש במסוף של tests/index.html: TRAIN()
+window.TRAIN = () => {
+  const out = [], T = (n, ok) => out.push((ok ? 'PASS ' : 'FAIL ') + n), t = window.Training;
+  const P = (id, type) => ({ id, type }), make = (m, b) => { const db = { puzzles: {}, res: {}, done: {} }; for (let i = 0; i < m; i++) db.puzzles['m' + i] = P('m' + i, 'mistake'); for (let i = 0; i < b; i++) db.puzzles['b' + i] = P('b' + i, 'brilliant'); t.init(db, 100); return db; };
+  const o = (db, m, b, fill) => ({ mistakes: Object.values(db.puzzles).filter((p) => p.type === 'mistake'), brilliants: Object.values(db.puzzles).filter((p) => p.type === 'brilliant'), m, b, fill });
+  const ans = (db, id, ok, d) => { db.res[id] = db.res[id] || { solved: false, firstTry: ok }; if (ok) db.res[id].solved = true; return t.answer(db, id, ok, d); };
+  let db = make(10, 3), day = t.plan(db, o(db, 4, 1, true), 100);
+  T('five a day, one brilliant', day.ids.length === 5 && day.ids.filter((x) => x[0] === 'b').length === 1);
+  T('plan is stable', t.plan(db, o(db, 4, 1, true), 100).ids.join() === day.ids.join());
+  const r = day.ids.map((id, i) => ans(db, id, i !== 0, 100));
+  T('finishes only on the last', r.join() === 'false,false,false,false,true'); T('streak 1', t.streak(db, 100) === 1);
+  T('done stays done', t.plan(db, o(db, 4, 1, true), 100).ids.join() === day.ids.join());
+  T('failed is due tomorrow', t.dueOn(db, 100) === 0 && t.dueOn(db, 101) === 1);
+  day = t.plan(db, o(db, 4, 1, true), 101); T('review comes first', day.ids[0] === 'm0' && day.ids.length === 5);
+  day.ids.forEach((id) => ans(db, id, true, 101)); T('streak 2', t.streak(db, 101) === 2 && t.streak(db, 102) === 2); T('streak lost after a missed day', t.streak(db, 103) === 0);
+  T('next review in 3 days', db.srs.m0.due === 104); ans(db, 'm0', true, 102); T('early answer changes nothing', db.srs.m0.due === 104);
+  ans(db, 'm0', true, 104); T('then 7', db.srs.m0.due === 111); ans(db, 'm0', true, 111); T('learned after three', !db.srs.m0 && db.learned === 1);
+  day = t.plan(db, o(db, 4, 1, true), 120); day.ids.forEach((id) => ans(db, id, true, 120)); T('streak restarts, best kept', t.streak(db, 120) === 1 && db.streak.best === 2);
+  db = make(10, 3); day = t.plan(db, o(db, 2, 1, false), 100); T('free plan: 2 + 1', day.ids.join() === 'm0,m1,b0');
+  db = make(10, 0); T('no brilliants: fill', t.plan(db, o(db, 4, 1, true), 100).ids.length === 5); T('nothing at all', t.plan(make(0, 0), o(make(0, 0), 4, 1, true), 100).ids.length === 0 && !t.complete({ ids: [], done: {} }));
+  db = make(1, 0); t.plan(db, o(db, 4, 1, true), 100); db.puzzles.m9 = P('m9', 'mistake'); T('grows while scanning', t.plan(db, o(db, 4, 1, true), 100).ids.length === 2);
+  db = make(1, 1); db.puzzles.m0.fen = db.puzzles.b0.fen = 'same'; T('same position only once', t.plan(db, o(db, 4, 1, true), 100).ids.join() === 'm0');
+  db = make(1, 0); t.plan(db, o(db, 4, 1, true), 100); db.puzzles.m9 = P('m9', 'mistake');
+  delete db.puzzles.m9; T('removed puzzle leaves the plan', t.plan(db, o(db, 4, 1, true), 100).ids.join() === 'm0');
+  db = { puzzles: { a: P('a', 'mistake'), b: P('b', 'mistake') }, res: { a: { firstTry: false, solved: true }, b: { firstTry: true, solved: true }, gone: { firstTry: false } }, done: {} }; t.init(db, 100); T('old results seed reviews', Object.keys(db.srs).join() === 'a');
+  const f = t.phases([{ fen: 'rnbqkbnr/8/8/8/8/8/8/RNBQKBNR w - - 0 1', ply: 8, clock: '0:00:20' }, { fen: 'rnbqkbnr/8/8/8/8/8/8/RNBQKBNR w - - 0 1', ply: 40, clock: '0:04:31' }, { fen: '4k3/8/8/8/8/8/4R3/4K3 w - - 0 1', ply: 90 }]);
+  T('phases', f.open === 1 && f.mid === 1 && f.end === 1 && f.low === 1);
+  T('day changes at local midnight', t.today(new Date(2026, 11, 28, 0, 1)) - t.today(new Date(2026, 11, 27, 23, 59)) === 1 && t.today(new Date(2026, 2, 28, 12)) - t.today(new Date(2026, 2, 27, 12)) === 1);
+  return out.join('\n');
+};
