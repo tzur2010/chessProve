@@ -205,31 +205,36 @@
       return `<main class="home"><div><h1>${T.h1}</h1><p class="lead">${T.lead}</p></div>
         <div class="acts">${nav('signup', T.landCta, 'btn main')}${nav('signin', T.haveAcc)}<button class="btn" data-mode="sample">${T.sampleBtn}</button></div>${foot()}</main>`;
     }
-    const prem = Account.premium(), res = Object.values(db.res), solved = res.filter((r) => r.solved).length, first = res.filter((r) => r.firstTry).length;
+    const prem = Account.premium();
     const mode = (id, icon, cls, [t, s]) => {
       const n = open(id), all = pool(id).length, lim = !prem && all && id !== 'fav' && id !== 'revenge' ? T.leftToday(Math.min(Account.left(id), n || Account.left(id))) : '';
       return `<button class="mode" data-mode="${id}" ${all ? '' : 'disabled'}><span class="mark ${cls}">${ICON[icon]}</span><span><span class="t">${t}</span><span class="s">${all && !n ? (id === 'revenge' ? T.rvAll : T.allDone) : s}</span>${lim ? `<span class="lim">${lim}</span>` : ''}</span><span class="n num">${n || ''}</span></button>`;
     };
-    const next = losses().find((p) => !avenged(p)), wins = Object.values(db.rev).filter((r) => r.won).sort((x, y) => y.at - x.at);
+    const next = losses().find((p) => !avenged(p));
     const day = daily(), left = day.ids.filter((id) => !day.done[id]).length, sn = Training.streak(db, Training.today()), any = Object.keys(db.puzzles).length;
     const dailyCard = !any ? '' : `<section class="daily"><div class="dh"><h2>${T.dTitle}</h2>${sn ? `<span class="streak">🔥 ${T.streak(sn)}</span>` : ''}</div>${day.ids.length ? dots(day) : ''}<p>${!day.ids.length ? T.dNone : !left ? T.dDone : T.dLead(left, day.ids.length)}</p>${left ? `<button class="btn main" data-mode="daily">${left < day.ids.length ? T.dGo : T.dStart}</button>` : ''}</section>`;
-    const played = Object.values(db.played).filter(paceOk).sort((a, b) => b.meta.end - a.meta.end);
     return `<main class="home">
       <div><h1><bdi>${esc(prefs.user)}</bdi></h1><p class="lead">${T.leadUser}</p></div>${testNote()}${dailyCard}${scanHtml()}
-        <div class="modes">${mode('mistake', 'blunder', 'blunder', T.modeMistake)}
+        <div class="modes">${mode('revenge', 'revenge', 'revenge', [T.modeRevenge[0], next ? T.rvTease(`<bdi>${esc(next.meta.opp)}</bdi>`, moveOf(next)) : T.modeRevenge[1]])}
+        ${mode('mistake', 'blunder', 'blunder', T.modeMistake)}
         ${mode('brilliant', 'brilliant', 'brilliant', T.modeBrilliant)}
-        ${mode('revenge', 'revenge', 'revenge', [T.modeRevenge[0], next ? T.rvTease(`<bdi>${esc(next.meta.opp)}</bdi>`, moveOf(next)) : T.modeRevenge[1]])}
         ${Object.keys(db.fav).length ? mode('fav', 'best', 'best', T.modeFav) : ''}</div>
         ${prem ? '' : `<div class="plan"><p><b>${T.freePlan}</b> ${T.freeLine}</p>${nav('premium', T.premiumPlan)}</div>`}
-        ${res.length ? `<div class="stats num"><div><b>${solved}</b><span>${T.statSolved}</span></div><div><b>${Math.round(first / res.length * 100)}%</b><span>${T.statFirst}</span></div><div><b>${Object.keys(db.done).length}</b><span>${T.statGames}</span></div></div>` : ''}
-        ${wins.length ? `<section><h2>${T.rvList(wins.length)}</h2><ul class="plist">${wins.slice(0, 8).map((r) => `<li><a href="${esc(r.info.url)}" target="_blank" rel="noopener"><bdi class="mv"><span class="mini best">✓</span></bdi><span><bdi>${esc(r.info.opp)}</bdi> <bdi class="num">(${r.info.oppRating})</bdi></span><span class="d">${dateOf(r.at / 1000)}</span></a></li>`).join('')}</ul></section>` : ''}${phasesHtml()}${played.length ? `<section><h2>${T.playedBr}</h2><ul class="plist">${played.slice(0, 8).map((p) => `<li><a href="${esc(p.meta.url)}" target="_blank" rel="noopener"><bdi class="mv">${esc(p.san)}<span class="mini brilliant">${ICON.brilliant}</span></bdi><span>${T.vs} <bdi>${esc(p.meta.opp)}</bdi></span><span class="d">${T.moveNo(p.move)}, ${dateOf(p.meta.end)}</span></a></li>`).join('')}</ul></section>` : ''}
-        <div class="acts"><button class="btn" data-a="rescan" ${scan && !scan.over && !scan.err ? 'disabled' : ''}>${T.moreGames}</button>${bulletChip(prefs.bullet ? T.buOn : T.buOff)}</div><p class="hintp">${T.buNote}</p>${foot()}</main>`;
+        <div class="acts"><button class="btn" data-a="rescan" ${scan && !scan.over && !scan.err ? 'disabled' : ''}>${T.moreGames}</button>${any || Object.keys(db.done).length ? `<button class="btn" data-a="progress">${T.prT}</button>` : ''}</div>${foot()}</main>`;
   }
 
   // ---------- חשבון ופרימיום ----------
   const legal = (k, list) => `<h1>${L()[k]}</h1><p class="hintp">${L().updated} <bdi>${dateOf(Date.parse(LEGAL.date) / 1000)}</bdi></p>${list.map(([h, p]) => `<section><h2>${h}</h2><p>${p}</p></section>`).join('')}<div class="acts"><button class="btn" data-a="home">${T.homeBtn}</button></div>`;
   let stars = 0; // הדירוג שנבחר בטופס חוות הדעת
   const pages = {
+    progress: () => {
+      const res = Object.values(db.res), solved = res.filter((r) => r.solved).length, first = res.filter((r) => r.firstTry).length, wins = Object.values(db.rev).filter((r) => r.won).sort((x, y) => y.at - x.at);
+      const played = Object.values(db.played).filter(paceOk).sort((a, b) => b.meta.end - a.meta.end), best = db.streak.best;
+      return `<h1>${T.prT}</h1>${best > 1 ? `<p class="lead">${T.prBest(best)}</p>` : ''}${res.length || wins.length || played.length ? '' : `<p class="hintp">${T.prNone}</p>`}
+        ${res.length ? `<div class="stats num"><div><b>${solved}</b><span>${T.statSolved}</span></div><div><b>${Math.round(first / res.length * 100)}%</b><span>${T.statFirst}</span></div><div><b>${Object.keys(db.done).length}</b><span>${T.statGames}</span></div></div>` : ''}
+        ${wins.length ? `<section><h2>${T.rvList(wins.length)}</h2><ul class="plist">${wins.slice(0, 8).map((r) => `<li><a href="${esc(r.info.url)}" target="_blank" rel="noopener"><bdi class="mv"><span class="mini best">✓</span></bdi><span><bdi>${esc(r.info.opp)}</bdi> <bdi class="num">(${r.info.oppRating})</bdi></span><span class="d">${dateOf(r.at / 1000)}</span></a></li>`).join('')}</ul></section>` : ''}${phasesHtml()}${played.length ? `<section><h2>${T.playedBr}</h2><ul class="plist">${played.slice(0, 8).map((p) => `<li><a href="${esc(p.meta.url)}" target="_blank" rel="noopener"><bdi class="mv">${esc(p.san)}<span class="mini brilliant">${ICON.brilliant}</span></bdi><span>${T.vs} <bdi>${esc(p.meta.opp)}</bdi></span><span class="d">${T.moveNo(p.move)}, ${dateOf(p.meta.end)}</span></a></li>`).join('')}</ul></section>` : ''}
+        <div class="acts"><button class="btn" data-a="home">${T.homeBtn}</button></div>`;
+    },
     done: () => {
       const day = daily(), n = day.ids.length, ok = day.ids.filter((id) => day.done[id] === 1).length, back = Training.dueOn(db, Training.today() + 1, paceOk), sn = Training.streak(db, Training.today()), more = open('mistake');
       return `<div class="fin"><p class="big num">🔥 ${sn}</p><h1>${T.fT}</h1><p class="lead">${T.fStreak(sn)}</p>${dots(day)}<p>${T.fScore(ok, n)}</p>${back ? `<p class="hintp">${T.fBack(back)}</p>` : ''}</div>
@@ -244,7 +249,7 @@
     account: () => { const a = Account.me, prem = Account.premium(); return `<h1>${T.account}</h1><p class="lead"><bdi>${esc(a.email)}</bdi></p>
       ${Account.free ? '' : `<div class="plan"><p><b>${prem ? T.premiumPlan : T.freePlan}</b> ${prem ? T.until(dateOf(a.until / 1000)) : T.freeLine}</p>${prem ? '' : nav('premium', T.premiumPlan)}</div>`}
       <form novalidate>${field('u', T.user, 'text', 'off')}${err()}<button class="btn">${T.save}</button></form>
-      <div><span class="lbl">${T.tcNote}</span>${tcChips()}</div>
+      <div><span class="lbl">${T.tcNote}</span>${tcChips()}<p class="hintp">${T.buNote}</p></div>
       <div class="acts"><button class="btn" data-a="signout">${T.signout}</button><button class="btn" data-a="del">${T.del}</button></div>`; },
     premium: () => {
       const prem = Account.premium(), url = Account.checkout(), today = limited && pool(limited).some((p) => Account.can(p.type, p.id));
@@ -261,11 +266,12 @@
   // חידה לדוגמה, בלי חשבון: מלכודת לגאל
   const SAMPLES = [{ id: 'sample', type: 'brilliant', kind: 'brilliant', fen: 'rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5', ply: 8, prevFen: null, prevUci: null, prev: null, played: { san: 'h3', uci: 'h2h3' }, best: 'f3e5', before: 219, after: 60, alt: 60, sac: { uci: 'f3e5', piece: 'q' },
     lines: [{ uci: 'f3e5', score: 219, pv: ['f3e5'] }, { uci: 'h2h3', score: 60, pv: ['h2h3'] }], accept: ['g4d1', 'c4f7', 'e8e7', 'c3d5'], meta: { color: 'w', myRating: 1200, oppRating: 1200, end: 0 } }];
-  const free1 = (p) => p.id === 'sample' || Account.can(p.type, p.id);
+  const guest = (p) => p.id === 'sample'; // לא מהמשחקים של השחקן: בלי מכסה ובלי שמירה
+  const free1 = (p) => guest(p) || Account.can(p.type, p.id);
   function wall(mode) { go('premium'); limited = mode; render(); }
   // רושם את החידה במכסה היומית. false = אי אפשר לפתוח אותה עכשיו
   async function claim(p, mode) {
-    if (p.id === 'sample') return true;
+    if (guest(p)) return true;
     try { if (await Account.use(p.type, p.id)) return true; wall(mode); } catch (e) { goHome(); $app.querySelector('.home').insertAdjacentHTML('afterbegin', `<p class="err" role="alert">${T.err[e.code] || T.err.net}</p>`); }
     return false;
   }
@@ -290,7 +296,7 @@
     loadPuzzle(first);
   }
   async function nextPuzzle() {
-    if (S.mode === 'sample') return go(Account.me ? 'home' : 'signup');
+    if (guest(S.p)) return go(Account.me ? 'home' : 'signup');
     if (S.mode === 'daily' && Training.complete(db.day)) return go('done');
     if (opening) return;
     const q = pool(S.mode), solved = (p) => doneIn(S.mode, p);
@@ -389,10 +395,11 @@
   }
 
   function record(grade, ok) {
+    if (guest(S.p)) return;
     const id = S.p.id, was = db.res[id];
     const r = db.res[id] = was || { grade, firstTry: ok && !S.hints, hints: S.hints, solved: false };
     if (ok && !r.solved) { r.solved = true; r.at = Date.now(); markSession().solved++; }
-    if (!S.graded && S.mode !== 'sample') { S.graded = true; if (Training.answer(db, id, ok && !S.hints, Training.today())) Stats.daily(); }
+    if (!S.graded) { S.graded = true; if (Training.answer(db, id, ok && !S.hints, Training.today())) Stats.daily(); }
     save();
   }
 
@@ -711,7 +718,7 @@
     revPanel(r.cur.length ? () => T.yourMove : () => T.rvIntro(oppB(), moveOf(S.p), S.p.meta.oppRating));
   }
   function revPanel(t) {
-    panel(() => [`<h2>${mark('revenge')}<span>${T.rvT(oppB())}</span></h2><p>${t()}</p>`, `<button class="btn" data-a="revagain" ${db.rev[gid(S.p)].cur.length ? '' : 'disabled'}>${T.restart}</button>` + b('next', T.rvOther)]);
+    panel(() => [`<h2>${mark('revenge')}<span>${T.rvT(oppB())}</span></h2><p>${t()}</p>`, `<button class="btn" data-a="revagain" ${revRec().cur.length ? '' : 'disabled'}>${T.restart}</button>` + b('next', T.rvOther)]);
   }
   function revMove(m) {
     const g = S.g, d = g.move({ from: m.from, to: m.to, promotion: m.promotion }); if (!d) return;
@@ -741,7 +748,7 @@
   }
   function revEnd(how) {
     clearTimers(); S.state = 'revend'; board.interactive = false;
-    const r = revRec(), won = how === 'mate' || how === 'resign', g = S.g; r.cur = [];
+    const r = revRec(), won = how === 'mate' || how === 'resign'; r.cur = [];
     if (won && !r.won) { r.won = true; r.at = Date.now(); markSession().solved++; }
     save(); won ? Sound.good() : how === 'lost' ? Sound.bad() : 0;
     const more = losses().some((p) => p !== S.p && !avenged(p) && free1(p)), n = Object.values(db.rev).filter((x) => x.won).length;
@@ -818,7 +825,7 @@
     sound: () => { prefs.sound = !prefs.sound; savePrefs(); paintSound(); },
     signout: signOut, del: delAccount, again: () => { const m = limited, p = pool(m).find(free1); if (p) openMode(m, p.id); },
     revagain: revAgain, revretry: () => revReply(), revsol: () => openMode('mistake', S.p.id),
-    bullet: toggleBullet,
+    bullet: toggleBullet, progress: () => go('progress'),
     rescan: () => { view = 'home'; startScan(); },
   };
   document.addEventListener('click', (e) => {

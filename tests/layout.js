@@ -40,6 +40,7 @@ window.LAYOUT = async (only) => {
     for (const h of ['privacy', 'terms', 'contact']) { w().location.hash = h; await wait(80); check(w(), h); }
     await c('.nav [data-nav=home]');
     if (q('.mode[data-mode=revenge]')) { check(w(), 'home revenge'); await c('.mode[data-mode=revenge]', 400); check(w(), 'revenge'); if (!q('[data-a=revagain]')) out.add(W + ' no revenge'); await c('.back', 200); }
+    if (q('[data-a=progress]')) { await c('[data-a=progress]'); check(w(), 'progress'); await c('[data-a=home]'); }
     if (q('[data-go=signup]')) { await c('[data-go=signup]'); check(w(), 'signup'); await c('.nav [data-nav=home]'); await c('[data-mode=sample]', 400); } else await c('[data-mode=mistake]', 400);
     check(w(), 'puzzle');
     await c('[data-a=hint]'); check(w(), 'hint');
