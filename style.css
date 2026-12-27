@@ -148,3 +148,4 @@ h2{font-size:18px;font-weight:700;margin-bottom:8px}
 .agree{display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.5;color:var(--dim);padding-block:4px}.agree input{width:22px;height:22px;flex:none;accent-color:var(--accent)}
 textarea.field{resize:vertical;padding-block:10px;line-height:1.5}
 @media(max-width:560px){.top{gap:0;padding-inline:4px}.top .icon{width:40px}.who .rt{display:none}}
+.stars{display:flex;gap:4px}.stars button{width:48px;height:48px;font-size:34px;line-height:1;color:#46535f;border-radius:8px}.stars button.on{color:#ecc044}.fb{justify-self:start;color:var(--ink)}.fb .st{color:#ecc044}
