@@ -81,7 +81,7 @@
     if (isLegal(location.hash.slice(1)) && !isLegal(view)) history.replaceState(null, '', location.pathname + location.search);
     // מסך פנימי מקבל צעד בהיסטוריה, כדי ש"אחורה" בטלפון יחזור לבית ולא יצא מהאתר
     if (view !== 'home' && !isLegal(view) && !(history.state && history.state.cp)) history.pushState({ cp: 1 }, '');
-    const cur = view === 'play' ? S.mode : view === 'home' ? 'home' : '';
+    const cur = view === 'play' ? (S.mode === 'motif' ? 'mistake' : S.mode) : view === 'home' ? 'home' : '';
     const link = (id, t, c) => `<button class="nl ${c || ''}" data-nav="${id}" ${cur === id ? 'aria-current="page"' : ''}>${t}</button>`;
     const [long, short, code] = T.other;
     const n = document.getElementById('nav'); n.setAttribute('aria-label', T.nav);
@@ -104,11 +104,13 @@
   }
 
   // ---------- סריקה ----------
+  let focus = null; // סוג הטעות שמתרגלים עכשיו (motifs.js)
   let scan = null; // { total, done, found, brill, err, status }
   function pool(mode) {
     if (mode === 'sample') return SAMPLES;
     if (mode === 'daily') { const d = daily(); return d.ids.filter((id) => !d.done[id]).map((id) => db.puzzles[id]); }
     if (mode === 'revenge') return losses();
+    if (mode === 'motif') return pool('mistake').filter((p) => Motifs.of(p) === focus);
     const all = Object.values(db.puzzles).filter((p) => (mode === 'fav' ? db.fav[p.id] : p.type === mode && paceOk(p)));
     const rank = (p) => { const r = db.res[p.id]; return !r ? 0 : r.solved ? 2 : 1; };
     return all.sort((a, b) => rank(a) - rank(b) || b.meta.end - a.meta.end || a.ply - b.ply);
@@ -200,6 +202,13 @@
     const pc = (x) => Math.round(x / f.n * 100);
     return `<section class="phases"><h2>${T.phT}</h2>${['open', 'mid', 'end'].map((k) => `<div><span>${T.ph[k]}</span><span class="bar"><i style="width:${pc(f[k])}%"></i></span><b class="num">${pc(f[k])}%</b></div>`).join('')}<p class="hintp">${T.phN(f.n)}${pc(f.low) >= 25 ? ' ' + T.phLow(pc(f.low)) : ''}</p></section>`;
   }
+  // הטעות שחוזרת: רק כשיש מספיק טעויות כדי לדבר על הרגל
+  function motifHtml() {
+    const list = pool('mistake'), n = list.length, top = Motifs.top(list), a = top[0];
+    if (n < 8 || !a || a.n < 3) return n ? `<p class="hintp">${T.moWait}</p>` : '';
+    const [t, tip] = T.mo[a.k], left = list.filter((p) => Motifs.of(p) === a.k && !doneIn('motif', p)).length;
+    return `<section class="daily"><h2>${T.moT}</h2><p class="mot">${t}</p><p>${T.moN(a.n, n)} ${tip}</p><button class="btn main" data-focus="${a.k}">${left ? T.moGo(left) : T.moAgain}</button>${top[1] && top[1].n > 1 ? `<p class="hintp">${T.moNext} ${top.slice(1, 3).filter((x) => x.n > 1).map((x) => `${T.mo[x.k][0]} (${x.n})`).join(', ')}</p>` : ''}</section>`;
+  }
   function homeHtml() {
     if (!Account.me) {
       return `<main class="home"><div><h1>${T.h1}</h1><p class="lead">${T.lead}</p></div>
@@ -230,7 +239,7 @@
     progress: () => {
       const res = Object.values(db.res), solved = res.filter((r) => r.solved).length, first = res.filter((r) => r.firstTry).length, wins = Object.values(db.rev).filter((r) => r.won).sort((x, y) => y.at - x.at);
       const played = Object.values(db.played).filter(paceOk).sort((a, b) => b.meta.end - a.meta.end), best = db.streak.best;
-      return `<h1>${T.prT}</h1>${best > 1 ? `<p class="lead">${T.prBest(best)}</p>` : ''}${res.length || wins.length || played.length ? '' : `<p class="hintp">${T.prNone}</p>`}
+      return `<h1>${T.prT}</h1>${best > 1 ? `<p class="lead">${T.prBest(best)}</p>` : ''}${res.length || wins.length || played.length ? '' : `<p class="hintp">${T.prNone}</p>`}${motifHtml()}
         ${res.length ? `<div class="stats num"><div><b>${solved}</b><span>${T.statSolved}</span></div><div><b>${Math.round(first / res.length * 100)}%</b><span>${T.statFirst}</span></div><div><b>${Object.keys(db.done).length}</b><span>${T.statGames}</span></div></div>` : ''}
         ${wins.length ? `<section><h2>${T.rvList(wins.length)}</h2><ul class="plist">${wins.slice(0, 8).map((r) => `<li><a href="${esc(r.info.url)}" target="_blank" rel="noopener"><bdi class="mv"><span class="mini best">✓</span></bdi><span><bdi>${esc(r.info.opp)}</bdi> <bdi class="num">(${r.info.oppRating})</bdi></span><span class="d">${dateOf(r.at / 1000)}</span></a></li>`).join('')}</ul></section>` : ''}${phasesHtml()}${played.length ? `<section><h2>${T.playedBr}</h2><ul class="plist">${played.slice(0, 8).map((p) => `<li><a href="${esc(p.meta.url)}" target="_blank" rel="noopener"><bdi class="mv">${esc(p.san)}<span class="mini brilliant">${ICON.brilliant}</span></bdi><span>${T.vs} <bdi>${esc(p.meta.opp)}</bdi></span><span class="d">${T.moveNo(p.move)}, ${dateOf(p.meta.end)}</span></a></li>`).join('')}</ul></section>` : ''}
         <div class="acts"><button class="btn" data-a="home">${T.homeBtn}</button></div>`;
@@ -279,7 +288,7 @@
   async function openMode(mode, id) {
     const q = pool(mode); if (!q.length || opening) return;
     const first = id ? q.find((p) => p.id === id) : mode === 'daily' ? q.find(free1) : q.find((p) => free1(p) && !doneIn(mode, p)) || (Account.premium() || mode === 'sample' || open(mode) === 0 ? q.find(free1) : null);
-    if (!first) return wall(mode === 'fav' || mode === 'daily' ? q[0].type : mode);
+    if (!first) return wall(mode === 'fav' || mode === 'daily' || mode === 'motif' ? q[0].type : mode);
     opening = true;
     const ok = await claim(first, first.type); opening = false;
     if (!ok) return;
@@ -834,6 +843,7 @@
     else if (t.dataset.nav) navTo(t.dataset.nav);
     else if (t.dataset.star) { stars = stars === +t.dataset.star ? 0 : +t.dataset.star; paintStars(); }
     else if (t.dataset.go) go(t.dataset.go);
+    else if (t.dataset.focus) { focus = t.dataset.focus; openMode('motif'); }
     else if (t.dataset.mode) openMode(t.dataset.mode);
     else if (t.dataset.step && S.state === 'explore') xShow(+t.dataset.step, false);
     else if (t.dataset.step) { clearTimers(); S.playing = false; stepTo(+t.dataset.step, false, S.run); }

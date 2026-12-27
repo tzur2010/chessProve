@@ -165,3 +165,5 @@ textarea.field{resize:vertical;padding-block:10px;line-height:1.5}
 .phases{display:grid;gap:10px}.phases div{display:grid;grid-template-columns:104px 1fr 44px;align-items:center;gap:12px}.phases .bar{height:8px;border-radius:4px;background:var(--panel);overflow:hidden}.phases .bar i{display:block;height:100%;border-radius:4px;background:var(--accent)}.phases b{text-align:end}
 /* נקמה */
 .mode .s,.msg{overflow-wrap:anywhere}.msg h2 span{min-width:0}.revenge{background:#b8447e}.eval.off{visibility:hidden}
+/* הטעות שחוזרת */
+.mot{font-size:22px;font-weight:700;line-height:1.3}.daily .mot{color:var(--ink)}
