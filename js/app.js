@@ -130,6 +130,8 @@
   }
   const doneIn = (mode, p) => (mode === 'revenge' ? avenged(p) : !!(db.res[p.id] && db.res[p.id].solved));
   const open = (mode) => pool(mode).filter((p) => !doneIn(mode, p)).length;
+  // חידות שנפתרו לא חוזרות כל עוד נשארו טעויות לא פתורות
+  const locked = (mode) => (mode === 'brilliant' || mode === 'motif') && !open(mode) && open('mistake') > 0;
 
   // בכניסה לאתר: בודק בשקט רק משחקים חדשים, לכל היותר פעם בשעתיים
   function checkNew() {
@@ -207,7 +209,7 @@
     const list = pool('mistake'), n = list.length, top = Motifs.top(list), a = top[0];
     if (n < 8 || !a || a.n < 3) return n ? `<p class="hintp">${T.moWait}</p>` : '';
     const [t, tip] = T.mo[a.k], left = list.filter((p) => Motifs.of(p) === a.k && !doneIn('motif', p)).length;
-    return `<section class="daily"><h2>${T.moT}</h2><p class="mot">${t}</p><p>${T.moN(a.n, n)} ${tip}</p><button class="btn main" data-focus="${a.k}">${left ? T.moGo(left) : T.moAgain}</button>${top[1] && top[1].n > 1 ? `<p class="hintp">${T.moNext} ${top.slice(1, 3).filter((x) => x.n > 1).map((x) => `${T.mo[x.k][0]} (${x.n})`).join(', ')}</p>` : ''}</section>`;
+    return `<section class="daily"><h2>${T.moT}</h2><p class="mot">${t}</p><p>${T.moN(a.n, n)} ${tip}</p>${!left && open('mistake') ? `<p class="hintp">${T.lockDone}</p>` : `<button class="btn main" data-focus="${a.k}">${left ? T.moGo(left) : T.moAgain}</button>`}${top[1] && top[1].n > 1 ? `<p class="hintp">${T.moNext} ${top.slice(1, 3).filter((x) => x.n > 1).map((x) => `${T.mo[x.k][0]} (${x.n})`).join(', ')}</p>` : ''}</section>`;
   }
   function homeHtml() {
     if (!Account.me) {
@@ -217,7 +219,7 @@
     const prem = Account.premium();
     const mode = (id, icon, cls, [t, s]) => {
       const n = open(id), all = pool(id).length, lim = !prem && all && id !== 'fav' && id !== 'revenge' ? T.leftToday(Math.min(Account.left(id), n || Account.left(id))) : '';
-      return `<button class="mode" data-mode="${id}" ${all ? '' : 'disabled'}><span class="mark ${cls}">${ICON[icon]}</span><span><span class="t">${t}</span><span class="s">${all && !n ? (id === 'revenge' ? T.rvAll : T.allDone) : s}</span>${lim ? `<span class="lim">${lim}</span>` : ''}</span><span class="n num">${n || ''}</span></button>`;
+      return `<button class="mode" data-mode="${id}" ${all && !locked(id) ? '' : 'disabled'}><span class="mark ${cls}">${ICON[icon]}</span><span><span class="t">${t}</span><span class="s">${all && !n ? (id === 'revenge' ? T.rvAll : locked(id) ? T.lockDone : T.allDone) : s}</span>${lim ? `<span class="lim">${lim}</span>` : ''}</span><span class="n num">${n || ''}</span></button>`;
     };
     const next = losses().find((p) => !avenged(p));
     const day = daily(), left = day.ids.filter((id) => !day.done[id]).length, sn = Training.streak(db, Training.today()), any = Object.keys(db.puzzles).length;
@@ -245,7 +247,7 @@
         <div class="acts"><button class="btn" data-a="home">${T.homeBtn}</button></div>`;
     },
     done: () => {
-      const day = daily(), n = day.ids.length, ok = day.ids.filter((id) => day.done[id] === 1).length, back = Training.dueOn(db, Training.today() + 1, paceOk), sn = Training.streak(db, Training.today()), more = open('mistake');
+      const day = daily(), n = day.ids.length, ok = day.ids.filter((id) => day.done[id] === 1).length, more = open('mistake'), back = Training.dueOn(db, Training.today() + 1, (p) => paceOk(p) && (!more || !doneIn(p.type, p))), sn = Training.streak(db, Training.today());
       return `<div class="fin"><p class="big num">🔥 ${sn}</p><h1>${T.fT}</h1><p class="lead">${T.fStreak(sn)}</p>${dots(day)}<p>${T.fScore(ok, n)}</p>${back ? `<p class="hintp">${T.fBack(back)}</p>` : ''}</div>
       <div class="acts"><button class="btn main" data-a="home">${T.homeBtn}</button>${more ? `<button class="btn" data-mode="mistake">${T.fMore}</button>` : ''}</div>`;
     },
@@ -287,6 +289,7 @@
   let opening = false;
   async function openMode(mode, id) {
     const q = pool(mode); if (!q.length || opening) return;
+    if (!id && locked(mode)) return goHome();
     const first = id ? q.find((p) => p.id === id) : mode === 'daily' ? q.find(free1) : q.find((p) => free1(p) && !doneIn(mode, p)) || (Account.premium() || mode === 'sample' || open(mode) === 0 ? q.find(free1) : null);
     if (!first) return wall(mode === 'fav' || mode === 'daily' || mode === 'motif' ? q[0].type : mode);
     opening = true;
@@ -308,13 +311,20 @@
     if (guest(S.p)) return go(Account.me ? 'home' : 'signup');
     if (S.mode === 'daily' && Training.complete(db.day)) return go('done');
     if (opening) return;
-    const q = pool(S.mode), solved = (p) => doneIn(S.mode, p);
-    const rest = q.filter((p) => !S.seen[p.id]).sort((a, b) => (solved(a) ? 1 : 0) - (solved(b) ? 1 : 0));
-    const n = rest.find(free1);
+    const [mode, rest] = upNext(), n = rest.find(free1);
     if (!n) return rest.length ? wall(rest[0].type) : goHome();
     clearTimers(); opening = true; const me = S;
     const ok = await claim(n, n.type); opening = false;
-    if (ok && S === me) loadPuzzle(n);
+    if (ok && S === me) { S.mode = mode; paintNav(); loadPuzzle(n); }
+  }
+  // מה בא עכשיו: [מצב, חידות לפי הסדר]. קודם כל מה שלא נפתר, כולל מה שדילגו עליו, ורק כשאין כזה חוזרים לפתורות
+  function upNext() {
+    const m = S.mode, q = pool(m), fresh = q.filter((p) => !S.seen[p.id]), left = (k) => pool(k).filter((p) => !doneIn(k, p) && p.id !== S.p.id);
+    if (m === 'daily' || m === 'fav') return [m, fresh.sort((a, b) => doneIn(m, a) - doneIn(m, b))];
+    const now = fresh.filter((p) => !doneIn(m, p)); if (now.length) return [m, now];
+    const skipped = left(m); if (skipped.length) { S.seen = {}; return [m, skipped]; }
+    if (m !== 'revenge') for (const k of ['mistake', 'brilliant']) { const l = k === m ? [] : left(k); if (l.length) return [k, l]; }
+    return [m, doneIn(m, S.p) ? fresh : [S.p]];
   }
   function goHome() { go('home'); }
   function clearTimers() { if (S) { clearTimeout(S.timer); S.run = {}; } }

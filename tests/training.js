@@ -11,6 +11,9 @@ window.TRAIN = () => {
   T('finishes only on the last', r.join() === 'false,false,false,false,true'); T('streak 1', t.streak(db, 100) === 1);
   T('done stays done', t.plan(db, o(db, 4, 1, true), 100).ids.join() === day.ids.join());
   T('failed is due tomorrow', t.dueOn(db, 100) === 0 && t.dueOn(db, 101) === 1);
+  { const x = make(8, 0); t.plan(x, o(x, 4, 1, true), 100); ans(x, 'm0', false, 100); ans(x, 'm0', true, 100); T('solved stays away while mistakes are open', !t.plan(x, o(x, 4, 1, true), 101).ids.includes('m0'));
+    x.day = { d: 101, ids: ['m0', 'm1'], done: { m1: 1 } }; const w = t.plan(x, o(x, 2, 0, false), 101).ids; T('solved is swapped out of a running day', w.length === 2 && !w.includes('m0') && w.includes('m1'));
+    for (let i = 1; i < 8; i++) ans(x, 'm' + i, true, 101); T('solved comes back when all are solved', t.plan(x, o(x, 4, 1, true), 102).ids.join() === 'm0'); }
   day = t.plan(db, o(db, 4, 1, true), 101); T('review comes first', day.ids[0] === 'm0' && day.ids.length === 5);
   day.ids.forEach((id) => ans(db, id, true, 101)); T('streak 2', t.streak(db, 101) === 2 && t.streak(db, 102) === 2); T('streak lost after a missed day', t.streak(db, 103) === 0);
   T('next review in 3 days', db.srs.m0.due === 104); ans(db, 'm0', true, 102); T('early answer changes nothing', db.srs.m0.due === 104);

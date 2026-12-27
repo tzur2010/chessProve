@@ -23,12 +23,19 @@
     const day = db.day;
     day.ids = day.ids.filter((id) => db.puzzles[id]);
     if (complete(day)) return day;
-    const due = (p) => db.srs[p.id] && db.srs[p.id].due <= d, fresh = (p) => !db.srs[p.id] && !(db.res[p.id] && db.res[p.id].solved);
+    // חידה שכבר נפתרה חוזרת לחזרה רק אחרי שכל הטעויות נפתרו
+    const solved = (p) => !!(db.res[p.id] && db.res[p.id].solved), all = o.mistakes.every(solved);
+    const due = (p) => db.srs[p.id] && db.srs[p.id].due <= d && (all || !solved(p)), fresh = (p) => !db.srs[p.id] && !solved(p);
     const ready = (list) => list.filter(due).sort((a, b) => db.srs[a.id].due - db.srs[b.id].due).concat(list.filter(fresh)).filter((p) => !day.ids.includes(p.id));
     const has = (list) => list.filter((p) => day.ids.includes(p.id)).length;
     const A = ready(o.mistakes), B = ready(o.brilliants), size = o.m + o.b;
     // אותה עמדה יכולה להיות גם טעות וגם בריליאנט; ביום אחד מספיקה פעם אחת
     const add = (list, n) => { while (n > 0 && list.length) { const p = list.shift(); if (p.fen && day.ids.some((id) => db.puzzles[id].fen === p.fen)) continue; day.ids.push(p.id); n--; } };
+    // אימון שכבר נקבע להיום: מחליפים בו חידה פתורה כשיש לא פתורה במקומה
+    if (!all) for (const id of day.ids.filter((x) => !day.done[x] && solved(db.puzzles[x]))) {
+      const n = day.ids.length; add(db.puzzles[id].type === 'brilliant' && B.length ? B : A, 1);
+      if (day.ids.length > n) day.ids[day.ids.indexOf(id)] = day.ids.pop();
+    }
     add(A, o.m - has(o.mistakes)); add(B, o.b - has(o.brilliants));
     if (o.fill) { add(A, size - day.ids.length); add(B, size - day.ids.length); }
     return day;
