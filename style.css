@@ -50,7 +50,7 @@ select.field{appearance:auto}
 .chip[aria-pressed=true]{border-color:var(--accent);color:var(--ink);background:rgba(39,194,179,.14)}
 .err{color:#ff9b92}
 .modes{display:grid;gap:12px}
-.mode{display:grid;grid-template-columns:52px 1fr auto;align-items:center;gap:14px;text-align:start;padding:14px 16px;border-radius:12px;background:var(--panel);width:100%}
+.mode{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:14px;text-align:start;padding:14px 16px;border-radius:12px;background:var(--panel);width:100%}
 .mode:not(:disabled):hover{background:#27313c}.mode:disabled{cursor:default}.mode:disabled .t{color:var(--dim)}
 .mark{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:20px;color:#fff;direction:ltr}
 .mode .t{font-weight:700;font-size:18px;display:block}.mode .s{color:var(--dim);font-size:14px;display:block}
@@ -163,3 +163,5 @@ textarea.field{resize:vertical;padding-block:10px;line-height:1.5}
 .dots{display:flex;gap:6px}.dots i{flex:1;height:8px;border-radius:4px;background:#364451}.dots .ok{background:var(--best)}.dots .no{background:var(--mistake)}
 .fin{display:grid;gap:14px;text-align:center}.fin .big{font-size:56px;font-weight:800;line-height:1.1}
 .phases{display:grid;gap:10px}.phases div{display:grid;grid-template-columns:104px 1fr 44px;align-items:center;gap:12px}.phases .bar{height:8px;border-radius:4px;background:var(--panel);overflow:hidden}.phases .bar i{display:block;height:100%;border-radius:4px;background:var(--accent)}.phases b{text-align:end}
+/* נקמה */
+.mode .s,.msg{overflow-wrap:anywhere}.msg h2 span{min-width:0}.revenge{background:#b8447e}.eval.off{visibility:hidden}

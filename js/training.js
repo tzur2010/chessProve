@@ -51,7 +51,7 @@
     if (k.last !== d) { k.n = k.last === d - 1 ? k.n + 1 : 1; k.last = d; k.best = Math.max(k.best, k.n); }
     return true;
   }
-  const dueOn = (db, d) => Object.keys(db.srs).filter((id) => db.puzzles[id] && db.srs[id].due <= d).length;
+  const dueOn = (db, d, ok) => Object.keys(db.srs).filter((id) => db.puzzles[id] && (!ok || ok(db.puzzles[id])) && db.srs[id].due <= d).length;
 
   // באיזה שלב של המשחק הטעויות: פתיחה = 10 המהלכים הראשונים, סיום = עד 6 כלים כבדים וקלים על הלוח
   function phases(list) {
