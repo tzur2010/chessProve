@@ -46,6 +46,8 @@
 הניתוח רץ בדפדפן, ולכן מי שמבין בתכנות יכול לעקוף את המגבלה אצל עצמו. בדיקה: `await FAKE()` במסוף של `tests/index.html`.
 
 ## עדכון גרסה
+האתר עצמו: https://chessprove-puzzles.vercel.app (Vercel, פרויקט `chessprove-puzzles`). אחרי `git push` צריך פריסה חדשה שם: היא מורידה את `main` מכאן. הכתובת הישנה ב-github.io רק מעבירה לחדשה.
+
 להעלות את `CACHE` ב-`sw.js` ואת `?v=` ב-`index.html`.
 
 ## רישיון
