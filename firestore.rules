@@ -15,8 +15,10 @@ service cloud.firestore {
         && d.keys().hasOnly(['m', 'b']) && d.m is list && d.b is list
         && ((d.m.size() <= 2 && d.b.size() <= 1) || (premium(uid) && d.m.size() <= 500 && d.b.size() <= 500));
     }
+    function admin() { return request.auth != null && request.auth.uid == 'gANL7mU6YwTgo8iaZgpx1twWCwJ3'; }
     match /users/{uid} {
       allow read, delete: if own(uid);
+      allow read: if admin(); // רשימת הנרשמים באתר הניהול
       allow create, update: if own(uid) && request.resource.data.keys().hasOnly(['chess'])
         && request.resource.data.chess.matches('^[A-Za-z0-9_-]{2,30}$');
       match /usage/{day} {
@@ -38,7 +40,6 @@ service cloud.firestore {
       allow update: if day == today() && step(request.resource.data, resource.data);
     }
     // הודעות וחוות דעת: כולם יכולים רק לשלוח. לקרוא ולמחוק יכול רק חשבון הניהול (admin.html)
-    function admin() { return request.auth != null && request.auth.uid == 'gANL7mU6YwTgo8iaZgpx1twWCwJ3'; }
     match /contact/{id} {
       allow read, delete: if admin();
       allow create: if request.resource.data.keys().hasOnly(['text', 'email', 'at']) && request.resource.data.at == request.time

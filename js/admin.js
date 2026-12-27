@@ -17,9 +17,10 @@
 
   const day = (d) => `${+d.slice(6)}.${+d.slice(4, 6)}`;
   function paint(note) {
-    const { days, inbox } = data, today = new Date().toISOString().slice(0, 10).replace(/-/g, ''), t = days.find((d) => d.id === today) || { v: 0, u: 0, s: 0 };
+    const { days, inbox, users } = data, today = new Date().toISOString().slice(0, 10).replace(/-/g, ''), t = days.find((d) => d.id === today) || { v: 0, u: 0, s: 0 };
     const sum = (k) => days.reduce((a, d) => a + d[k], 0), rated = inbox.filter((m) => m.stars), avg = rated.length ? (rated.reduce((a, m) => a + m.stars, 0) / rated.length).toFixed(1) : '';
     const fresh = inbox.filter((m) => m.at > seen).length;
+    const when = (t) => (t ? new Date(t).toLocaleString('he-IL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
     const box = (x) => `<div class="stats num"><div><b>${x.v}</b><span>כניסות</span></div><div><b>${x.u}</b><span>מכשירים</span></div><div><b>${x.s}</b><span>הרשמות</span></div></div>`;
     el.innerHTML = `<div class="plan"><h1>אתר הניהול</h1><button class="btn" data-a="load">רענן</button></div><p class="err" role="alert">${note || ''}</p>
       <section><h2>היום</h2>${box(t)}</section>
@@ -27,8 +28,9 @@
         <table class="days num"><tr><th>יום</th><th>כניסות</th><th>מכשירים</th><th>הרשמות</th></tr>${days.slice(0, 14).map((d) => `<tr><td>${day(d.id)}</td><td>${d.v}</td><td>${d.u}</td><td>${d.s}</td></tr>`).join('')}</table></section>` : ''}
       <p class="foot">יום חדש מתחיל ב-02:00 בלילה (ב-03:00 בשעון קיץ).</p>
       <section><h2>חוות דעת (${inbox.length})${fresh ? ` <span class="new">${fresh} חדשות</span>` : ''}</h2>${avg ? `<p class="lead">ממוצע: <b class="st">${avg} ★</b> מתוך ${rated.length} דירוגים</p>` : ''}
-      ${inbox.length ? `<ul class="inbox">${inbox.map((m, i) => `<li><p class="meta">${m.stars ? `<span class="st" aria-label="${m.stars} מתוך 5">${'★'.repeat(m.stars)}<i>${'★'.repeat(5 - m.stars)}</i></span>` : '<span>בלי דירוג</span>'}<span>${m.at ? new Date(m.at).toLocaleString('he-IL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</span>${m.at > seen ? '<span class="new">חדש</span>' : ''}</p>
+      ${inbox.length ? `<ul class="inbox">${inbox.map((m, i) => `<li><p class="meta">${m.stars ? `<span class="st" aria-label="${m.stars} מתוך 5">${'★'.repeat(m.stars)}<i>${'★'.repeat(5 - m.stars)}</i></span>` : '<span>בלי דירוג</span>'}<span>${when(m.at)}</span>${m.at > seen ? '<span class="new">חדש</span>' : ''}</p>
         ${m.text ? `<p class="text" dir="auto">${esc(m.text)}</p>` : ''}<p class="meta">${m.email ? `<bdi>${esc(m.email)}</bdi>` : '<span>לא השאירו מייל</span>'}<button class="link" data-del="${i}">מחק</button></p></li>`).join('')}</ul>` : '<p class="lead">עוד אין חוות דעת.</p>'}</section>
+      <section><h2>מי נרשם (${users.length})</h2>${users.length ? `<ul class="plist">${users.map((u) => `<li><a ${u.chess ? `href="https://www.chess.com/member/${encodeURIComponent(u.chess)}" target="_blank" rel="noopener noreferrer"` : ''}><bdi class="who1">${esc(u.chess || 'בלי שם')}</bdi><span class="d">${when(u.at)}</span>${u.at > seen ? '<span class="new">חדש</span>' : ''}</a></li>`).join('')}</ul><p class="foot">שמות המשתמש ב-Chess.com. מי שמחק את החשבון לא מופיע כאן.</p>` : '<p class="lead">עוד אף אחד לא נרשם.</p>'}</section>
       <div class="acts"><a class="btn" href="./">לאתר הרגיל</a><button class="btn" data-a="out">התנתק</button></div>`;
   }
 
@@ -36,11 +38,11 @@
     if (busy) return; busy = true;
     const b = $('[data-a=load]'); if (b) b.disabled = true;
     try {
-      const [days, inbox] = await Promise.all([Account.admin.stats(), Account.admin.inbox()]);
-      data = { days, inbox };
+      const [days, inbox, users] = await Promise.all([Account.admin.stats(), Account.admin.inbox(), Account.admin.users()]);
+      data = { days, inbox, users };
       put('chessprove:nocount', '1'); // המכשיר של המנהל לא נספר בכניסות
       paint();
-      if (inbox.length) put(SEEN, Math.max(seen, ...inbox.map((m) => m.at)));
+      put(SEEN, Math.max(seen, ...inbox.concat(users).map((m) => m.at)));
     } catch (e) {
       if (e.code === 'net' && data) paint(ERR.net);
       else if (e.code === 'net') el.innerHTML = `<h1>אתר הניהול</h1><p class="err" role="alert">${ERR.net}</p><button class="btn" data-a="load">נסה שוב</button>`;

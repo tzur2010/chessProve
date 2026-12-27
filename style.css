@@ -155,3 +155,4 @@ textarea.field{resize:vertical;padding-block:10px;line-height:1.5}
 .days{width:100%;border-collapse:collapse;margin-top:12px;font-size:15px}.days th{color:var(--dim);font-weight:400;font-size:14px}.days th,.days td{text-align:start;padding:8px 0;border-bottom:1px solid var(--line)}
 .inbox{list-style:none;padding:0;display:grid;gap:12px;margin-top:12px}.inbox li{background:var(--panel);border-radius:12px;padding:14px 16px 4px;display:grid;gap:8px}
 .inbox .meta{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;color:var(--dim);font-size:14px}.inbox .st{font-size:18px}.inbox .text{white-space:pre-wrap;overflow-wrap:anywhere}.inbox .link{margin-inline-start:auto}.inbox .meta bdi{overflow-wrap:anywhere}.inbox .danger{color:#ff9b92}.admin .plan h1{color:var(--ink)}.admin .err:empty{display:none}.admin a.btn{color:var(--ink)}
+.who1{font-weight:700}.admin .plist+.foot{margin-top:10px}
