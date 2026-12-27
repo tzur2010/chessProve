@@ -89,6 +89,12 @@
   async function reset(email) {
     if (live) { try { await auth('sendOobCode', { requestType: 'PASSWORD_RESET', email, locale: global.I18N.lang }); } catch (e) { if (e.code !== 'login') throw e; } } else if (!test) throw fail('closed');
   }
+  // הודעה מטופס יצירת הקשר. אפשר רק לשלוח; קוראים במסוף של Firebase, באוסף contact
+  async function contact(text, email) {
+    if (!live) return;
+    const root = `projects/${C.projectId}/databases/(default)/documents`;
+    await call(`https://firestore.googleapis.com/v1/${root}:commit`, post({ writes: [{ update: { name: `${root}/contact/${crypto.randomUUID()}`, fields: { text: { stringValue: text }, email: { stringValue: email } } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }] }));
+  }
   function signOut() { me = tok = null; keep(); }
   async function remove() {
     if (live) {
@@ -128,5 +134,5 @@
   }
   const checkout = () => { if (!C.checkoutUrl || !me) return ''; const u = new URL(C.checkoutUrl); u.searchParams.set('client_reference_id', me.uid); return u.href; };
 
-  global.Account = { get me() { return me; }, live, test, free, LIMIT, signUp, signIn, reset, signOut, remove, setChess, refresh, premium, left, can, use, checkout };
+  global.Account = { get me() { return me; }, live, test, free, LIMIT, signUp, signIn, reset, signOut, remove, contact, setChess, refresh, premium, left, can, use, checkout };
 })(window);

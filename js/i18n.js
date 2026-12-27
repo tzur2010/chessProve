@@ -166,7 +166,8 @@
     perMonth: "a month",
     perks: ["Unlimited mistakes from your games", "Unlimited brilliants to find", "50 games per analysis instead of 20", "Go back to any puzzle, any time"], buy: "Get Premium", soon: "Payment opens soon", soonP: "Premium can't be bought yet.", again: "Go over today's puzzles", homeBtn: "Back to home", have: "You have Premium. Enjoy!",
   });
-  Object.assign(en.err, { agree: "Tick the box to create an account.", exists: "There is already an account with this email. Sign in instead.", login: "Wrong email or password.", email: "Enter a valid email address.", pass: "Use a password with at least 8 characters.", tries: "Too many attempts. Wait a few minutes and try again.", net: "Something went wrong with the connection. Try again.", closed: "Sign-up isn't open yet.", relogin: "For your security, sign out, sign in again, and then delete the account.", gone: "Please sign in again." });
+  Object.assign(en, { cLead: 'Write to us about anything: a problem, an idea or your information. Only we can read it.', cMsg: 'Your message', cMail: 'Email for a reply (optional)', cSend: 'Send', cSent: 'Sent. Thank you!' });
+  Object.assign(en.err, { msg: 'Write a message first.', agree: "Tick the box to create an account.", exists: "There is already an account with this email. Sign in instead.", login: "Wrong email or password.", email: "Enter a valid email address.", pass: "Use a password with at least 8 characters.", tries: "Too many attempts. Wait a few minutes and try again.", net: "Something went wrong with the connection. Try again.", closed: "Sign-up isn't open yet.", relogin: "For your security, sign out, sign in again, and then delete the account.", gone: "Please sign in again." });
   Object.assign(he, {
     account: "חשבון", signup: "צור חשבון", signin: "התחבר", signout: "התנתק",
     landCta: "צור חשבון בחינם", haveAcc: "כבר יש לי חשבון", sampleBtn: "נסה חידה לדוגמה", sampleCtx: "חידה לדוגמה", samplePlace: "ממלכודת פתיחה מפורסמת", sampleNext: "קבל חידות מהמשחקים שלך",
@@ -180,7 +181,8 @@
     perMonth: "לחודש",
     perks: ["טעויות מהמשחקים שלך בלי הגבלה", "בריליאנטים בלי הגבלה", "50 משחקים בכל ניתוח במקום 20", "חזרה לכל חידה, בכל זמן"], buy: "עבור לפרימיום", soon: "התשלום ייפתח בקרוב", soonP: "עדיין אי אפשר לקנות פרימיום.", again: "עבור שוב על החידות של היום", homeBtn: "חזור לדף הבית", have: "יש לך פרימיום. תיהנה!",
   });
-  Object.assign(he.err, { agree: "כדי ליצור חשבון צריך לסמן את התיבה.", exists: "כבר יש חשבון עם המייל הזה. נסה להתחבר.", login: "המייל או הסיסמה לא נכונים.", email: "הקלד כתובת מייל תקינה.", pass: "בחר סיסמה של 8 תווים לפחות.", tries: "יותר מדי ניסיונות. חכה כמה דקות ונסה שוב.", net: "יש בעיה בחיבור. נסה שוב.", closed: "ההרשמה עוד לא נפתחה.", relogin: "מטעמי אבטחה, התנתק, התחבר שוב ואז מחק את החשבון.", gone: "צריך להתחבר שוב." });
+  Object.assign(he, { cLead: 'אפשר לכתוב לנו על הכול: תקלה, רעיון או שאלה על המידע שלך. רק אנחנו יכולים לקרוא את זה.', cMsg: 'ההודעה שלך', cMail: 'מייל לתשובה (לא חובה)', cSend: 'שלח', cSent: 'נשלח. תודה!' });
+  Object.assign(he.err, { msg: 'קודם צריך לכתוב הודעה.', agree: "כדי ליצור חשבון צריך לסמן את התיבה.", exists: "כבר יש חשבון עם המייל הזה. נסה להתחבר.", login: "המייל או הסיסמה לא נכונים.", email: "הקלד כתובת מייל תקינה.", pass: "בחר סיסמה של 8 תווים לפחות.", tries: "יותר מדי ניסיונות. חכה כמה דקות ונסה שוב.", net: "יש בעיה בחיבור. נסה שוב.", closed: "ההרשמה עוד לא נפתחה.", relogin: "מטעמי אבטחה, התנתק, התחבר שוב ואז מחק את החשבון.", gone: "צריך להתחבר שוב." });
 
   // זיהוי ישראל לפי אזור הזמן של המכשיר (בלי לשלוח כתובת IP לאף שירות), או לפי דפדפן בעברית
   function detect(zone, langs) {

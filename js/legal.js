@@ -2,14 +2,14 @@
 // אם משנים מה נשמר או למי נשלח מידע, חייבים לעדכן כאן גם את התוכן וגם את התאריך.
 (function (global) {
   'use strict';
-  const mail = global.CP_CONFIG.contactEmail, issues = 'https://github.com/tzur2010/chessProve/issues';
+  const mail = global.CP_CONFIG.contactEmail;
   const a = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
-  const c = (en) => (mail ? `<a href="mailto:${mail}"><bdi>${mail}</bdi></a>` : a(issues, en ? 'the public contact page on GitHub' : 'עמוד הפניות הציבורי ב-GitHub') + (en ? '. Anyone can read what is written there, so leave out personal details' : '. כל אחד יכול לקרוא מה שנכתב שם, אז לא לכתוב פרטים אישיים'));
-  const G = 'https://policies.google.com/privacy', H = 'https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement', CC = 'https://www.chess.com/legal/privacy';
+  const c = (en) => (mail ? `<a href="mailto:${mail}"><bdi>${mail}</bdi></a>` : `<a href="#contact">${en ? 'the contact form' : 'טופס יצירת הקשר'}</a>`);
+  const G = 'https://policies.google.com/privacy', H = 'https://vercel.com/legal/privacy-notice', CC = 'https://www.chess.com/legal/privacy';
   global.LEGAL = {
     date: '2026-12-27',
     en: {
-      updated: 'Last updated:', privacy: 'Privacy', terms: 'Terms of use',
+      updated: 'Last updated:', privacy: 'Privacy', terms: 'Terms of use', contact: 'Contact us',
       agree: (p, t) => `I am 13 or older, and if I am under 18, my parent or guardian agrees. I accept the ${t} and have read the ${p} page.`,
       P: [
         ['In short', 'We keep only what the site needs to work. We show no ads, use no tracking tools and do not sell information. You can delete your account at any time.'],
@@ -17,7 +17,8 @@
         ['What we store', 'Your email address, your Chess.com username, and the date your account was created and your last sign-in. Your password goes straight to Google, which runs our sign-in, and we cannot see it. You do not have to give us these details, but an account cannot be created without them.'],
         ['Counting visits', 'We count how many visits, devices and sign-ups the site has each day. We save only the totals, with no name, no IP address and nothing that identifies you. To avoid counting a device twice, your browser remembers the date of your last visit.'],
         ['What stays on your device', 'Your puzzles, results, favorites and settings, and a key that keeps you signed in. The puzzles include details from your public games, such as the name of your opponent. This is saved in your browser and is not sent to us.'],
-        ['Who receives information', `<b>Google Firebase</b> stores accounts and the visit totals (${a(G, 'Google privacy policy')}). The database is in Europe, but Google may process sign-in details in other countries, including the United States. <b>Chess.com</b> receives the username you typed when your browser downloads your public games (${a(CC, 'their policy')}). <b>GitHub</b> hosts the site (${a(H, 'their policy')}). As with any site, all three can see your IP address.`],
+        ['Who receives information', `<b>Google Firebase</b> stores accounts and the visit totals (${a(G, 'Google privacy policy')}). The database is in Europe, but Google may process sign-in details in other countries, including the United States. <b>Chess.com</b> receives the username you typed when your browser downloads your public games (${a(CC, 'their policy')}). <b>Vercel</b> hosts the site (${a(H, 'their policy')}). As with any site, all three can see your IP address.`],
+        ['Messages to us', 'If you send a message through the contact form, we store what you wrote, the email you chose to leave and the time, and use them only to handle your message. Ask us and we will delete it.'],
         ['How long we keep it', 'Until you delete your account. The daily totals contain no personal details, so we keep them.'],
         ['Your rights', 'You can see and correct your username on the account page, and delete your account there. Deleting removes your email and username from our database, and your puzzles from the device you delete it on. Google may keep backups for a limited time. You can also ask us what we hold about you, and complain to the privacy authority in your country.'],
         ['Children', 'The site is not meant for children under 13. If a child under 13 opened an account, contact us and we will delete it.'],
@@ -37,7 +38,7 @@
       ],
     },
     he: {
-      updated: 'עודכן לאחרונה:', privacy: 'פרטיות', terms: 'תנאי שימוש',
+      updated: 'עודכן לאחרונה:', privacy: 'פרטיות', terms: 'תנאי שימוש', contact: 'יצירת קשר',
       agree: (p, t) => `אני בן 13 או יותר, ואם אני מתחת לגיל 18, הורה או אפוטרופוס שלי מסכים. קראתי את עמוד ה${p} ואני מסכים ל${t}.`,
       P: [
         ['בקצרה', 'אנחנו שומרים רק מה שהאתר צריך כדי לעבוד. אין פרסומות, אין כלי מעקב, ואנחנו לא מוכרים מידע. אפשר למחוק את החשבון בכל רגע.'],
@@ -45,7 +46,8 @@
         ['מה אנחנו שומרים', 'את כתובת המייל שלך, את שם המשתמש שלך ב-Chess.com, מתי נוצר החשבון ומתי התחברת לאחרונה. הסיסמה נשלחת ישר ל-Google, שמפעילה עבורנו את ההתחברות, ואנחנו לא יכולים לראות אותה. אין חובה למסור את הפרטים האלה, אבל בלעדיהם אי אפשר ליצור חשבון.'],
         ['ספירת כניסות', 'אנחנו סופרים כמה כניסות, מכשירים והרשמות היו באתר בכל יום. נשמרים רק הסכומים, בלי שם, בלי כתובת IP ובלי שום דבר שמזהה אותך. כדי לא לספור מכשיר פעמיים, הדפדפן שלך זוכר את תאריך הכניסה האחרונה.'],
         ['מה נשאר במכשיר שלך', 'החידות, התוצאות, המועדפים וההגדרות, וגם מפתח שמשאיר אותך מחובר. החידות כוללות פרטים מהמשחקים הציבוריים שלך, כמו שם היריב. כל זה נשמר בדפדפן ולא נשלח אלינו.'],
-        ['מי מקבל מידע', `<b>Google Firebase</b> שומרת את החשבונות ואת סכומי הכניסות (${a(G, 'מדיניות הפרטיות של Google')}). מסד הנתונים נמצא באירופה, אבל Google עשויה לעבד את פרטי ההתחברות גם במדינות אחרות, כולל ארצות הברית. <b>Chess.com</b> מקבלת את שם המשתמש שהקלדת כשהדפדפן שלך מוריד את המשחקים הציבוריים (${a(CC, 'המדיניות שלהם')}). <b>GitHub</b> מאחסנת את האתר (${a(H, 'המדיניות שלהם')}). כמו בכל אתר, שלוש החברות יכולות לראות את כתובת ה-IP שלך.`],
+        ['מי מקבל מידע', `<b>Google Firebase</b> שומרת את החשבונות ואת סכומי הכניסות (${a(G, 'מדיניות הפרטיות של Google')}). מסד הנתונים נמצא באירופה, אבל Google עשויה לעבד את פרטי ההתחברות גם במדינות אחרות, כולל ארצות הברית. <b>Chess.com</b> מקבלת את שם המשתמש שהקלדת כשהדפדפן שלך מוריד את המשחקים הציבוריים (${a(CC, 'המדיניות שלהם')}). <b>Vercel</b> מאחסנת את האתר (${a(H, 'המדיניות שלהם')}). כמו בכל אתר, שלוש החברות יכולות לראות את כתובת ה-IP שלך.`],
+        ['הודעות אלינו', 'אם שלחת הודעה בטופס יצירת הקשר, אנחנו שומרים את מה שכתבת, את המייל שבחרת להשאיר ואת השעה, ומשתמשים בהם רק כדי לטפל בפנייה. אפשר לבקש מאיתנו למחוק אותה.'],
         ['כמה זמן זה נשמר', 'עד שתמחק את החשבון. בסכומים היומיים אין פרטים אישיים, ולכן הם נשארים.'],
         ['הזכויות שלך', 'בעמוד החשבון אפשר לראות ולתקן את שם המשתמש, וגם למחוק את החשבון. המחיקה מסירה ממסד הנתונים שלנו את המייל ואת שם המשתמש, ומהמכשיר שבו מחקת את החידות. ייתכן ש-Google תשמור גיבויים לזמן מוגבל. אפשר גם לבקש מאיתנו לדעת איזה מידע יש לנו עליך, ולהתלונן ברשות להגנת הפרטיות.'],
         ['ילדים', 'האתר לא מיועד לילדים מתחת לגיל 13. אם ילד מתחת לגיל 13 פתח חשבון, פנו אלינו ונמחק אותו.'],

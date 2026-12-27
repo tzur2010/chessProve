@@ -37,6 +37,12 @@ service cloud.firestore {
       allow create: if day == today() && step(request.resource.data, {'v': 0, 'u': 0, 's': 0});
       allow update: if day == today() && step(request.resource.data, resource.data);
     }
+    // הודעות מטופס יצירת הקשר: אפשר רק לשלוח. קוראים ומוחקים רק מהמסוף
+    match /contact/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['text', 'email', 'at']) && request.resource.data.at == request.time
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000
+        && request.resource.data.email is string && request.resource.data.email.size() <= 200;
+    }
     // premium/{uid} = { until: timestamp }. נכתב רק מהמסוף או משרת התשלומים, אף פעם לא מהאתר
     match /premium/{uid} { allow read: if own(uid); }
   }

@@ -1,13 +1,13 @@
 // ספירת כניסות אנונימית: שלושה מספרים לכל יום (UTC) ב-Firestore, בלי מזהה, בלי IP ובלי עוגיות.
 // v = כניסות, u = מכשירים שונים באותו יום, s = הרשמות. צפייה: README, "כמה נכנסו".
-// לא נספרים: המחשב המקומי, ומכשיר שנפתח בו פעם אחת הקישור עם ‎?nocount
+// לא נספרים: כל כתובת שאינה האתר עצמו, ומכשיר שנפתח בו פעם אחת הקישור עם ‎?nocount
 (function (global) {
   'use strict';
   const C = global.CP_CONFIG, K = 'chessprove:';
   const get = (k) => { try { return localStorage.getItem(K + k); } catch (e) { return null; } };
   const put = (k, v) => { try { localStorage.setItem(K + k, v); } catch (e) { /* אין מקום */ } };
   if (new URLSearchParams(location.search).has('nocount')) put('nocount', '1');
-  const on = C.projectId && !get('nocount') && !['localhost', '127.0.0.1'].includes(location.hostname);
+  const on = C.projectId && !get('nocount') && location.hostname === C.host;
   const day = () => new Date().toISOString().slice(0, 10).replace(/-/g, '');
   function add(n) {
     if (!on) return;

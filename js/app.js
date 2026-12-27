@@ -81,7 +81,7 @@
   }
 
   // ---------- סרגל ניווט ----------
-  const isLegal = (v) => v === 'privacy' || v === 'terms';
+  const isLegal = (v) => v === 'privacy' || v === 'terms' || v === 'contact';
   function paintNav() {
     if (isLegal(location.hash.slice(1)) && !isLegal(view)) history.replaceState(null, '', location.pathname + location.search);
     const cur = view === 'play' ? S.mode : view === 'home' ? 'home' : '';
@@ -167,7 +167,7 @@
   const L = () => LEGAL[I18N.lang];
   const foot = () => `<details class="legend"><summary>${T.legend}</summary><ul>${Object.entries(T.grades).map(([k, [n, d]]) => `<li>${mark(k)}<span><b>${n}</b> ${d}</span></li>`).join('')}</ul></details>
       <p class="foot">${T.foot('<a href="https://github.com/nmrugg/stockfish.js/tree/v19.0.2" target="_blank" rel="noopener">Stockfish</a>')}</p>
-      <p class="foot links2"><a href="#privacy">${L().privacy}</a><a href="#terms">${L().terms}</a></p>`;
+      <p class="foot links2"><a href="#privacy">${L().privacy}</a><a href="#terms">${L().terms}</a><a href="#contact">${L().contact}</a></p>`;
   function homeHtml() {
     if (!Account.me) {
       return `<main class="home"><div><h1>${T.h1}</h1><p class="lead">${T.lead}</p></div>
@@ -194,6 +194,7 @@
   const legal = (k, list) => `<h1>${L()[k]}</h1><p class="hintp">${L().updated} <bdi>${dateOf(Date.parse(LEGAL.date) / 1000)}</bdi></p>${list.map(([h, p]) => `<section><h2>${h}</h2><p>${p}</p></section>`).join('')}<div class="acts"><button class="btn" data-a="home">${T.homeBtn}</button></div>`;
   const pages = {
     privacy: () => legal('privacy', L().P),
+    contact: () => `<h1>${L().contact}</h1><p class="lead">${T.cLead}</p><form novalidate><div><label for="msg">${T.cMsg}</label><textarea class="field" id="msg" rows="6" maxlength="2000"></textarea></div>${field('cem', T.cMail, 'email', 'email')}${err()}<button class="btn main">${T.cSend}</button></form>`,
     terms: () => legal('terms', L().T),
     signup: () => `<h1>${T.signup}</h1>${testNote()}<form novalidate>${field('u', T.user, 'text', 'off', T.chessHint)}${field('em', T.email, 'email', 'email')}${field('pw', T.pass, 'password', 'new-password', T.passHint)}<label class="agree"><input type="checkbox" id="ok"><span>${L().agree(...['privacy', 'terms'].map((k) => `<a href="#${k}" target="_blank" rel="noopener">${L()[k]}</a>`))}</span></label>${err()}<button class="btn main">${T.signup}</button><p class="hintp">${T.stored}</p></form>${nav('signin', T.toSignin, 'link')}`,
     signin: () => `<h1>${T.signin}</h1>${testNote()}<form novalidate>${field('em', T.email, 'email', 'email')}${field('pw', T.pass, 'password', 'current-password')}${err()}<button class="btn main">${T.signin}</button></form>${nav('reset', T.forgot, 'link')}${nav('signup', T.toSignup, 'link')}`,
@@ -656,7 +657,7 @@
     paintNav();
     let ticked = false;
     const keep = {}, focus = document.activeElement && document.activeElement.id;
-    $app.querySelectorAll('input').forEach((i) => { if (i.type === 'checkbox') ticked = i.checked; else keep[i.id] = i.value; });
+    $app.querySelectorAll('input,textarea').forEach((i) => { if (i.type === 'checkbox') ticked = i.checked; else keep[i.id] = i.value; });
     const legend = $('.legend') && $('.legend').open;
     if (view === 'home') { $app.innerHTML = homeHtml(); if (legend) $('.legend').open = true; }
     else if (view === 'wait') $app.innerHTML = `<main class="wait"><h2>${T.waitTitle}</h2><div id="scan">${scanHtml()}</div></main>`;
@@ -678,6 +679,14 @@
     const ok = (t) => { const e = $('#ferr'); e.textContent = t; e.className = 'hintp'; };
     const say = (k, id) => { note = T.err[k]; $('#ferr').className = 'err'; $('#ferr').textContent = note; if (id) $('#' + id).focus(); };
     const u = $('#u') ? val('u').replace(/^@/, '').replace(/^.*chess\.com\/(member\/)?/i, '').replace(/\/.*$/, '') : null, em = $('#em') ? val('em').toLowerCase() : null, pw = $('#pw') ? $('#pw').value : null;
+    if (at === 'contact') {
+      const text = val('msg'), mail = val('cem');
+      if (!text) return say('msg', 'msg');
+      if (mail && !/^\S+@\S+\.\S+$/.test(mail)) return say('email', 'cem');
+      btn.disabled = true; $('#ferr').textContent = T.working;
+      try { await Account.contact(text, mail); if (view === at) { $('#msg').value = ''; ok(T.cSent); } } catch (e) { if (view === at) say('net'); }
+      btn.disabled = false; return;
+    }
     if (u !== null && !/^[\w-]{2,30}$/.test(u)) return say('name', 'u');
     if (em !== null && !/^\S+@\S+\.\S+$/.test(em)) return say('email', 'em');
     if (at === 'signup' && pw.length < 8) return say('pass', 'pw');
@@ -731,7 +740,7 @@
   });
 
   if (Account.me && !prefs.user) view = 'account';
-  // קישורים ישירים: ‎#privacy ו-‎#terms
+  // קישורים ישירים: ‎#privacy, ‎#terms, ‎#contact
   function fromHash() {
     const h = location.hash.slice(1);
     if (isLegal(h)) { go(h); return true; }
