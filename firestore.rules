@@ -15,7 +15,7 @@ service cloud.firestore {
         && d.keys().hasOnly(['m', 'b']) && d.m is list && d.b is list
         && ((d.m.size() <= 2 && d.b.size() <= 1) || (premium(uid) && d.m.size() <= 500 && d.b.size() <= 500));
     }
-    function admin() { return request.auth != null && request.auth.uid == 'gANL7mU6YwTgo8iaZgpx1twWCwJ3'; }
+    function admin() { return request.auth != null && request.auth.uid in ['gANL7mU6YwTgo8iaZgpx1twWCwJ3', 'rmgPCNKqUmXjJJObMt5d2T0vL4o1']; }
     match /users/{uid} {
       allow read, delete: if own(uid);
       allow read: if admin(); // רשימת הנרשמים באתר הניהול
