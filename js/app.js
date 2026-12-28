@@ -25,6 +25,24 @@
   prefs.user = Account.me ? Account.me.chess : ''; // שם המשתמש מגיע מהחשבון
   const savePrefs = () => { try { localStorage.setItem(K + 'prefs', JSON.stringify(prefs)); } catch (e) { /* אין מקום */ } };
   window.Settings = { get: () => ({ sound: prefs.sound }) };
+  // אותה עמדה ממשחקים שונים היא אותה חידה (בלי מוני המהלכים שבסוף ה-FEN)
+  const posKey = (p) => p.fen.split(' ').slice(0, 4).join(' ');
+  // העמדות שכבר נפתרו, גם כטעות וגם כבריליאנט
+  function solvedPos() {
+    const s = new Set();
+    for (const id in db.res) if (db.res[id].solved) { const p = db.puzzles[id], k = p ? posKey(p) : db.res[id].k; if (k) s.add(k); }
+    return s;
+  }
+  // מכל עמדה נשארת חידה אחת: זו שנפתרה, אחרת זו שכבר ניסו, אחרת הראשונה שנמצאה
+  function unique(list) {
+    const done = solvedPos(), best = new Map(), rank = (p) => { const r = db.res[p.id]; return !r ? 0 : r.solved ? 2 : 1; };
+    for (const p of list) {
+      const k = posKey(p), was = best.get(k);
+      if (done.has(k) && rank(p) < 2) continue;
+      if (!was || rank(p) > rank(was)) best.set(k, p);
+    }
+    return [...best.values()];
+  }
   let db;
   function loadDb() {
     db = Object.assign({ puzzles: {}, done: {}, res: {}, fav: {}, played: {}, kpi: { sessions: [], first: [] } }, prefs.user ? read('u:' + prefs.user.toLowerCase(), {}) : {});
@@ -38,7 +56,7 @@
         // האחסון מלא: מפנים חידות ישנות שכבר נפתרו ולא סומנו כמועדפות
         const old = Object.values(db.puzzles).filter((p) => db.res[p.id] && db.res[p.id].solved && !db.fav[p.id]).sort((a, b) => (db.srs[a.id] ? 1 : 0) - (db.srs[b.id] ? 1 : 0) || a.meta.end - b.meta.end);
         if (!old.length) return;
-        old.slice(0, Math.ceil(old.length / 3)).forEach((p) => delete db.puzzles[p.id]);
+        old.slice(0, Math.ceil(old.length / 3)).forEach((p) => { db.res[p.id].k = posKey(p); delete db.puzzles[p.id]; }); // זוכרים את העמדה כדי שלא תחזור ממשחק אחר
       }
     }
   }
@@ -109,14 +127,14 @@
     if (mode === 'sample') return SAMPLES;
     if (mode === 'daily') { const d = daily(); return d.ids.filter((id) => !d.done[id]).map((id) => db.puzzles[id]); }
     if (mode === 'motif') return pool('mistake').filter((p) => Motifs.of(p) === focus);
-    const all = Object.values(db.puzzles).filter((p) => (mode === 'fav' ? db.fav[p.id] : p.type === mode && paceOk(p)));
+    const mine = Object.values(db.puzzles).filter((p) => (mode === 'fav' ? db.fav[p.id] : p.type === mode && paceOk(p))), all = mode === 'fav' ? mine : unique(mine);
     const rank = (p) => { const r = db.res[p.id]; return !r ? 0 : r.solved ? 2 : 1; };
     return all.sort((a, b) => rank(a) - rank(b) || b.meta.end - a.meta.end || a.ply - b.ply);
   }
   // האימון של היום. בתוכנית החינמית הגודל שווה למכסה: 2 טעויות ובריליאנט
   function daily() {
-    const prem = Account.premium();
-    return Training.plan(db, { mistakes: pool('mistake'), brilliants: pool('brilliant'), m: prem ? 4 : 2, b: 1, fill: prem }, Training.today());
+    const prem = Account.premium(), done = solvedPos();
+    return Training.plan(db, { solved: (p) => done.has(posKey(p)), mistakes: pool('mistake'), brilliants: pool('brilliant'), m: prem ? 4 : 2, b: 1, fill: prem }, Training.today());
   }
   const doneIn = (mode, p) => !!(db.res[p.id] && db.res[p.id].solved);
   const open = (mode) => pool(mode).filter((p) => !doneIn(mode, p)).length;
@@ -144,7 +162,7 @@
         if (x.type === 'played') { db.played[x.item.id] = x.item; } else {
           db.puzzles[x.puzzle.id] = x.puzzle; me.found++;
           if (x.puzzle.type === 'brilliant') me.brill++;
-          if (me.auto && view === 'wait') { me.auto = false; db.kpi.first.push(Math.round(performance.now() - t0)); save(); openMode(x.puzzle.type, x.puzzle.id); return; }
+          if (me.auto && view === 'wait' && pool(x.puzzle.type).some((p) => p.id === x.puzzle.id)) { me.auto = false; db.kpi.first.push(Math.round(performance.now() - t0)); save(); openMode(x.puzzle.type, x.puzzle.id); return; }
         }
         progress();
       },
@@ -235,7 +253,7 @@
         <div class="acts"><button class="btn" data-a="home">${T.homeBtn}</button></div>`;
     },
     done: () => {
-      const day = daily(), n = day.ids.length, ok = day.ids.filter((id) => day.done[id] === 1).length, more = open('mistake'), back = Training.dueOn(db, Training.today() + 1, (p) => paceOk(p) && (!more || !doneIn(p.type, p))), sn = Training.streak(db, Training.today());
+      const day = daily(), n = day.ids.length, ok = day.ids.filter((id) => day.done[id] === 1).length, more = open('mistake'), gone = solvedPos(), back = Training.dueOn(db, Training.today() + 1, (p) => paceOk(p) && (!more || !gone.has(posKey(p)))), sn = Training.streak(db, Training.today());
       return `<div class="fin"><p class="big num">🔥 ${sn}</p><h1>${T.fT}</h1><p class="lead">${T.fStreak(sn)}</p>${dots(day)}<p>${T.fScore(ok, n)}</p>${back ? `<p class="hintp">${T.fBack(back)}</p>` : ''}</div>
       <div class="acts"><button class="btn main" data-a="home">${T.homeBtn}</button>${more ? `<button class="btn" data-mode="mistake">${T.fMore}</button>` : ''}</div>`;
     },

@@ -17,14 +17,14 @@
     db.learned = db.learned || 0;
   }
 
-  // o: { mistakes, brilliants: חידות מסודרות לפי עדיפות, m, b: כמה מכל סוג, fill: להשלים מהסוג השני }
+  // o: { mistakes, brilliants: חידות מסודרות לפי עדיפות, m, b: כמה מכל סוג, fill: להשלים מהסוג השני, solved: האם העמדה כבר נפתרה }
   function plan(db, o, d) {
     if (!db.day || db.day.d !== d) db.day = { d, ids: [], done: {} };
     const day = db.day;
     day.ids = day.ids.filter((id) => db.puzzles[id]);
     if (complete(day)) return day;
     // חידה שכבר נפתרה חוזרת לחזרה רק אחרי שכל הטעויות נפתרו
-    const solved = (p) => !!(db.res[p.id] && db.res[p.id].solved), all = o.mistakes.every(solved);
+    const solved = o.solved || ((p) => !!(db.res[p.id] && db.res[p.id].solved)), all = o.mistakes.every(solved);
     const due = (p) => db.srs[p.id] && db.srs[p.id].due <= d && (all || !solved(p)), fresh = (p) => !db.srs[p.id] && !solved(p);
     const ready = (list) => list.filter(due).sort((a, b) => db.srs[a.id].due - db.srs[b.id].due).concat(list.filter(fresh)).filter((p) => !day.ids.includes(p.id));
     const has = (list) => list.filter((p) => day.ids.includes(p.id)).length;

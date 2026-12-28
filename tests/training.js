@@ -23,6 +23,7 @@ window.TRAIN = () => {
   db = make(10, 0); T('no brilliants: fill', t.plan(db, o(db, 4, 1, true), 100).ids.length === 5); T('nothing at all', t.plan(make(0, 0), o(make(0, 0), 4, 1, true), 100).ids.length === 0 && !t.complete({ ids: [], done: {} }));
   db = make(1, 0); t.plan(db, o(db, 4, 1, true), 100); db.puzzles.m9 = P('m9', 'mistake'); T('grows while scanning', t.plan(db, o(db, 4, 1, true), 100).ids.length === 2);
   db = make(1, 1); db.puzzles.m0.fen = db.puzzles.b0.fen = 'same'; T('same position only once', t.plan(db, o(db, 4, 1, true), 100).ids.join() === 'm0');
+  { const x = make(3, 0); x.day = { d: 100, ids: ['m0'], done: {} }; T('position solved in another game is swapped out', t.plan(x, { ...o(x, 1, 0, false), solved: (p) => p.id === 'm0' }, 100).ids.join() === 'm1'); }
   db = make(1, 0); t.plan(db, o(db, 4, 1, true), 100); db.puzzles.m9 = P('m9', 'mistake');
   delete db.puzzles.m9; T('removed puzzle leaves the plan', t.plan(db, o(db, 4, 1, true), 100).ids.join() === 'm0');
   db = { puzzles: { a: P('a', 'mistake'), b: P('b', 'mistake') }, res: { a: { firstTry: false, solved: true }, b: { firstTry: true, solved: true }, gone: { firstTry: false } }, done: {} }; t.init(db, 100); T('old results seed reviews', Object.keys(db.srs).join() === 'a');
