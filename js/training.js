@@ -60,15 +60,19 @@
   }
   const dueOn = (db, d, ok) => Object.keys(db.srs).filter((id) => db.puzzles[id] && (!ok || ok(db.puzzles[id])) && db.srs[id].due <= d).length;
 
-  // באיזה שלב של המשחק הטעויות: פתיחה = 10 המהלכים הראשונים, סיום = עד 6 כלים כבדים וקלים על הלוח
-  function phases(list) {
-    const r = { open: 0, mid: 0, end: 0, low: 0, n: list.length };
-    for (const p of list) {
-      const pieces = (p.fen.split(' ')[0].match(/[nbrq]/gi) || []).length;
-      r[pieces <= 6 ? 'end' : p.ply < 20 ? 'open' : 'mid']++;
-      if (p.clock) { const s = p.clock.split(':').reduce((a, x) => a * 60 + +x, 0); if (s < 60) r.low++; }
-    }
+  // דיוק לפי שלב: פתיחה = 10 המהלכים הראשונים, סיום = עד 6 כלים כבדים וקלים על הלוח
+  const phase = (fen, ply) => ((fen.split(' ')[0].match(/[nbrq]/gi) || []).length <= 6 ? 2 : ply < 20 ? 0 : 1);
+  // דיוק של מהלך אחד, 0 עד 100, לפי הירידה בסיכויי הניצחון (הנוסחה הפתוחה של Lichess). before/after מנקודת המבט של השחקן
+  const chance = (cp) => 100 / (1 + Math.exp(-0.00368208 * Math.max(-1000, Math.min(1000, cp))));
+  const accuracy = (before, after) => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * Math.max(0, chance(before) - chance(after))) - 2.1669));
+  // סיכום משחק נשמר ב-db.done[url]: [קצב, סכום פתיחה, מהלכים, סכום אמצע, מהלכים, סכום סיום, מהלכים]. במשחק ישן יש שם רק 1
+  // SCALE מקרב את המספר לדיוק של Chess.com: נמדד על 60 משחקים של 10 שחקנים, הפרש ממוצע של כ-4 נקודות למשחק
+  const SCALE = 2.13;
+  function average(games) {
+    const r = { games: 0, ph: [0, 1, 2].map(() => ({ sum: 0, n: 0 })) };
+    for (const g of games) if (Array.isArray(g)) { r.games++; r.ph.forEach((p, i) => { p.sum += g[1 + i * 2]; p.n += g[2 + i * 2]; }); }
+    r.ph = r.ph.map((p) => (p.n >= 10 ? Math.max(0, 100 - SCALE * (100 - p.sum / p.n)) : null)); // פחות מ-10 מהלכים זה לא ממוצע
     return r;
   }
-  global.Training = { today, init, plan, complete, streak, answer, dueOn, phases };
+  global.Training = { today, init, plan, complete, streak, answer, dueOn, phase, accuracy, average };
 })(window);

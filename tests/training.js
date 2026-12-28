@@ -27,8 +27,9 @@ window.TRAIN = () => {
   db = make(1, 0); t.plan(db, o(db, 4, 1, true), 100); db.puzzles.m9 = P('m9', 'mistake');
   delete db.puzzles.m9; T('removed puzzle leaves the plan', t.plan(db, o(db, 4, 1, true), 100).ids.join() === 'm0');
   db = { puzzles: { a: P('a', 'mistake'), b: P('b', 'mistake') }, res: { a: { firstTry: false, solved: true }, b: { firstTry: true, solved: true }, gone: { firstTry: false } }, done: {} }; t.init(db, 100); T('old results seed reviews', Object.keys(db.srs).join() === 'a');
-  const f = t.phases([{ fen: 'rnbqkbnr/8/8/8/8/8/8/RNBQKBNR w - - 0 1', ply: 8, clock: '0:00:20' }, { fen: 'rnbqkbnr/8/8/8/8/8/8/RNBQKBNR w - - 0 1', ply: 40, clock: '0:04:31' }, { fen: '4k3/8/8/8/8/8/4R3/4K3 w - - 0 1', ply: 90 }]);
-  T('phases', f.open === 1 && f.mid === 1 && f.end === 1 && f.low === 1);
+  T('phase of a move', t.phase('rnbqkbnr/8/8/8/8/8/8/RNBQKBNR w - - 0 1', 8) === 0 && t.phase('rnbqkbnr/8/8/8/8/8/8/RNBQKBNR w - - 0 1', 20) === 1 && t.phase('4k3/8/8/8/8/8/4R3/4K3 w - - 0 1', 90) === 2);
+  T('accuracy', t.accuracy(50, 50) === 100 && t.accuracy(0, 40) === 100 && t.accuracy(0, -100) > 60 && t.accuracy(0, -100) < 80 && t.accuracy(300, -300) < 20 && t.accuracy(5000, 1200) === 100);
+  { const a = t.average([1, ['blitz', 900, 10, 700, 10, 0, 0], ['rapid', 1000, 10, 900, 10, 160, 2]]); T('average by phase', a.games === 2 && a.ph[0].toFixed(1) === '89.3' && a.ph[1].toFixed(1) === '57.4' && a.ph[2] === null); }
   T('day changes at local midnight', t.today(new Date(2026, 11, 28, 0, 1)) - t.today(new Date(2026, 11, 27, 23, 59)) === 1 && t.today(new Date(2026, 2, 28, 12)) - t.today(new Date(2026, 2, 27, 12)) === 1);
   return out.join('\n');
 };

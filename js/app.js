@@ -113,7 +113,7 @@
     if (id !== 'home' && pool(id).length) return openMode(id);
     goHome();
   }
-  function go(v) { clearTimers(); S = null; view = v; note = ''; render(); window.scrollTo(0, 0); const f = $('.field'); if (f && matchMedia('(pointer:fine)').matches) f.focus(); }
+  function go(v) { clearTimers(); S = null; view = v; note = ''; if (v === 'progress') measure(); render(); window.scrollTo(0, 0); const f = $('.field'); if (f && matchMedia('(pointer:fine)').matches) f.focus(); }
   function switchLang() {
     prefs.lang = I18N.lang === 'he' ? 'en' : 'he'; savePrefs(); setLang(prefs.lang); note = '';
     if (view !== 'play') return render();
@@ -147,7 +147,7 @@
     if (Date.now() - (db.lastScan || 0) > 72e5) startScan(true);
   }
   async function startScan(quiet) {
-    const now = Date.now() / 1000, user = prefs.user, t0 = performance.now();
+    const now = Date.now() / 1000, user = prefs.user, t0 = performance.now(); measuring = null;
     const me = scan = { total: 0, done: 0, skipped: 0, found: 0, brill: 0, loading: true, auto: !quiet, quiet: quiet === true };
     if (quiet) progress(); else render();
     const q = new Analysis.GameQueue();
@@ -166,7 +166,7 @@
         }
         progress();
       },
-      gameDone(raw) { if (!alive()) return; me.done++; if (raw) db.done[raw.url] = 1; save(); progress(); },
+      gameDone(raw, acc) { if (!alive()) return; me.done++; if (raw) db.done[raw.url] = acc; save(); progress(); },
     }).catch((e) => ({ finished: true, failed: 0, e }));
     if (!alive()) return;
     me.over = true; me.failed = r.failed;
@@ -174,7 +174,20 @@
     if (!me.err && !me.partial) { db.lastScan = now * 1000; save(); }
     if (view === 'wait') { view = 'home'; render(); } else progress();
   }
-  function stopScan() { Analysis.stopScan(); scan = null; view = 'home'; render(); }
+  // משחקים שנסרקו לפני שנמדד דיוק: מודדים אותם פעם אחת, ברקע, כשנכנסים לדף ההתקדמות
+  let measuring = null; // { n: כמה משחקים נמצאו }
+  async function measure() {
+    const user = prefs.user, mine = db, old = Object.values(db.done).filter((x) => x === 1).length;
+    if (!Account.me || !user || !old || db.accDone || measuring || (scan && !scan.over && !scan.err)) return;
+    const me = measuring = { n: 0 }, alive = () => measuring === me && db === mine, show = () => { if (view === 'progress') render(); };
+    const q = new Analysis.GameQueue(); let ok = true;
+    ChessCom.games(user, { classes: prefs.classes.concat(prefs.bullet ? 'bullet' : []), from: 0, to: Date.now() / 1000, limit: 20, alive: () => alive() && me.n < old, skip: (url) => db.done[url] !== 1 }, (g) => { me.n++; q.push(g); })
+      .catch(() => { ok = false; }).then(() => q.close());
+    const r = await Analysis.scanGames(q, user, { emit() {}, gameDone(raw, acc) { if (alive() && raw) { db.done[raw.url] = acc; save(); show(); } } }, true).catch(() => ({}));
+    if (alive() && ok && r.finished) { db.accDone = 1; save(); }
+    if (measuring === me) { measuring = null; show(); }
+  }
+  function stopScan() { Analysis.stopScan(); scan = measuring = null; view = 'home'; render(); }
 
   function scanHtml() {
     const s = scan; if (!s || (s.quiet && !s.total)) return '';
@@ -208,9 +221,10 @@
       <p class="foot links2"><a href="#privacy">${L().privacy}</a><a href="#terms">${L().terms}</a><a href="#contact">${L().contact}</a></p>`;
   const dots = (day) => `<div class="dots" role="img" aria-label="${T.dProg(Object.keys(day.done).length, day.ids.length)}">${day.ids.map((id) => `<i class="${['', 'ok', 'no'][day.done[id] || 0]}"></i>`).join('')}</div>`;
   function phasesHtml() {
-    const f = Training.phases(pool('mistake')); if (f.n < 6) return '';
-    const pc = (x) => Math.round(x / f.n * 100);
-    return `<section class="phases"><h2>${T.phT}</h2>${['open', 'mid', 'end'].map((k) => `<div><span>${T.ph[k]}</span><span class="bar"><i style="width:${pc(f[k])}%"></i></span><b class="num">${pc(f[k])}%</b></div>`).join('')}<p class="hintp">${T.phN(f.n)}${pc(f.low) >= 25 ? ' ' + T.phLow(pc(f.low)) : ''}</p></section>`;
+    const a = Training.average(Object.values(db.done).filter((g) => prefs.bullet || g[0] !== 'bullet'));
+    if (a.games < 3) return measuring ? `<section class="phases"><h2>${T.phT}</h2><p class="hintp">${T.phWait}</p></section>` : '';
+    const row = (v, k) => `<div><span>${T.ph[k]}</span><span class="bar"><i style="width:${v === null ? 0 : v}%"></i></span><b class="num">${v === null ? '–' : `<bdi>${v.toFixed(1)}%</bdi>`}</b></div>`;
+    return `<section class="phases"><h2>${T.phT}</h2>${a.ph.map(row).join('')}<p class="hintp">${T.phN(a.games)}${measuring ? ' ' + T.phWait : ''}</p></section>`;
   }
   // הטעות שחוזרת: רק כשיש מספיק טעויות כדי לדבר על הרגל
   function motifHtml() {
@@ -745,7 +759,7 @@
   }
   // נכנסים לחשבון: טוענים את הנתונים של השחקן ומתחילים לנתח אם אין חידות
   function enterApp() {
-    prefs.user = Account.me.chess; savePrefs(); Analysis.stopScan(); scan = null; loadDb();
+    prefs.user = Account.me.chess; savePrefs(); Analysis.stopScan(); scan = measuring = null; loadDb();
     if (!prefs.user) return go('account');
     if (Object.keys(db.puzzles).length) { goHome(); return checkNew(); }
     view = 'wait'; startScan();
@@ -778,7 +792,7 @@
     } catch (e) { if (view === at) say(T.err[e.code] ? e.code : 'net'); }
     btn.disabled = false;
   }
-  function signOut() { Analysis.stopScan(); scan = null; Account.signOut(); prefs.user = ''; savePrefs(); loadDb(); goHome(); }
+  function signOut() { Analysis.stopScan(); scan = measuring = null; Account.signOut(); prefs.user = ''; savePrefs(); loadDb(); goHome(); }
   async function delAccount() {
     const x = $('[data-a=del]');
     if (!x.dataset.sure) { x.dataset.sure = 1; x.textContent = T.delSure; x.classList.add('danger'); return; }

@@ -69,11 +69,12 @@
   }
 
   // מנתח משחק אחד. emit({type:'puzzle'|'played', ...}) נקרא מיד כשמשהו נמצא.
-  async function analyzeGame(eng, raw, user, emit, alive) {
+  // מחזיר את סיכום הדיוק לפי שלבים (ראו training.js). light = רק הדיוק, בלי לחפש חידות
+  async function analyzeGame(eng, raw, user, emit, alive, light) {
     const meta = ChessCom.describe(raw, user);
     const { fens, moves, clocks } = ChessCom.parsePgn(raw.pgn);
     const mine = (i) => fens[i].split(' ')[1] === meta.color;
-    const ev = [], bestFast = [];
+    const ev = [], bestFast = [], acc = [meta.tc, 0, 0, 0, 0, 0, 0];
     const base = (i) => ({
       id: meta.url.split('/').pop() + ':' + i, fen: fens[i], ply: i, meta,
       clock: meta.tc === 'daily' ? null : clocks[i] || null,
@@ -96,8 +97,15 @@
       if (!alive()) return;
       const r = await eng.go(fens[i], FAST);
       ev[i] = mine(i) ? r.score : -r.score; bestFast[i] = r.best;
-      if (i && mine(i - 1) && moves[i - 1].uci !== bestFast[i - 1] && clamp(ev[i - 1]) - clamp(ev[i]) >= CRIT - 60 && ev[i - 1] > LOST - 100 && ev[i] < WON + 100) await checkMistake(i - 1);
+      if (i && mine(i - 1)) {
+        const k = 1 + 2 * global.Training.phase(fens[i - 1], i - 1);
+        acc[k] += moves[i - 1].uci === bestFast[i - 1] ? 100 : global.Training.accuracy(ev[i - 1], ev[i]); acc[k + 1]++;
+      }
+      if (!light && i && mine(i - 1) && moves[i - 1].uci !== bestFast[i - 1] && clamp(ev[i - 1]) - clamp(ev[i]) >= CRIT - 60 && ev[i - 1] > LOST - 100 && ev[i] < WON + 100) await checkMistake(i - 1);
     }
+
+    for (const k of [1, 3, 5]) acc[k] = Math.round(acc[k]);
+    if (light) return acc;
 
     // ---- ציד בריליאנטים: בודקים במיוחד את כל ההקרבות החוקיות, גם אם הסריקה המהירה פספסה אותן ----
     let prevSq = -1;
@@ -118,6 +126,7 @@
           lines: v.lines.map((x) => ({ uci: x.pv[0], score: x.score, pv: x.pv.slice(0, 8) })), accept: [sac.reply].concat(acc && acc.lines[0] ? acc.lines[0].pv.slice(0, 6) : []) } });
       }
     }
+    return acc;
   }
 
   const mv = (u) => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
@@ -136,8 +145,8 @@
     async next() { while (!this.items.length) { if (this.closed) return null; await new Promise((r) => this.wait.push(r)); } return this.items.shift(); }
   }
 
-  // cb: { emit(x), gameDone(raw|null) }. list = מערך או GameQueue
-  async function scanGames(list, user, cb) {
+  // cb: { emit(x), gameDone(raw|null, דיוק) }. list = מערך או GameQueue
+  async function scanGames(list, user, cb, light) {
     stopScan();
     const me = scan = { on: true, engines: [] };
     const q = list instanceof GameQueue ? list : new GameQueue(list);
@@ -146,8 +155,8 @@
       let eng = new Engine(); me.engines.push(eng);
       for (let raw; me.on && (raw = await q.next());) {
         try {
-          await analyzeGame(eng, raw, user, (x) => me.on && cb.emit(x), () => me.on);
-          if (me.on) cb.gameDone(raw);
+          const acc = await analyzeGame(eng, raw, user, (x) => me.on && cb.emit(x), () => me.on, light);
+          if (me.on) cb.gameDone(raw, acc);
         } catch (e) {
           if (!me.on) return;
           console.warn('game failed', raw.url, e); failed++;
