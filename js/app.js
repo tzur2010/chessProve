@@ -617,9 +617,12 @@
     if (S && S.run === run && S.at === n) setEval(v);
   }
   function manual(d) {
-    if (S.state === 'explore') return xShow(Math.max(0, Math.min(S.x.moves.length, S.x.at + d)), d > 0);
+    // בקצה השורה אין לאן לזוז, ולכן לא מציגים שוב את אותו מהלך
+    const x = S.state === 'explore', at = x ? S.x.at : S.at, to = Math.max(0, Math.min(x ? S.x.moves.length : S.steps.length, at + d));
+    if (to === at) return;
+    if (x) return xShow(to, d > 0);
     clearTimers(); S.playing = false;
-    stepTo(Math.max(0, Math.min(S.steps.length, S.at + d)), d > 0, S.run);
+    stepTo(to, d > 0, S.run);
   }
   const stepRow = (at, end, mid) => `<div class="steps"><button class="btn" data-a="back" ${at ? '' : 'disabled'}>${T.stepBack}</button>${mid}<button class="btn" data-a="fwd" ${end ? 'disabled' : ''}>${T.stepFwd}</button></div>`;
   function proofPanel() {
@@ -630,7 +633,7 @@
         : `<h2>${br ? T.ifTakes : p.mine ? T.whyT(bdi(p.played.san)) : `${mark(gr)}<span>${T.playedT(bdi(p.played.san))}</span>`}</h2><p>${done ? proofText(S.steps) : br ? T.runBr : p.mine ? T.runMine : T.runGame}</p>`;
       const acts = p.mine ? b('retry', T.retry, 'main') + b('explore', T.analyze) + (S.p.type === 'mistake' ? b('proof', T.proofGame) : '') + b('reveal', T.reveal) + b('next', nextT())
         : b('next', nextT(), 'main') + b('explore', T.analyze) + (S.solvedNow ? '' : b('retry', T.retry)) + (canWhy() ? b('why', T.whyT(bdi(S.last.san))) : '') + (S.solvedNow || S.tries ? b('best', T.bestBtn) : '');
-      return [`${h}${line}${done ? `<p class="tip">${T.tryIdeas}</p>` : ''}`, acts, stepRow(S.at, end, b('replay', T.replay))];
+      return [`${h}${line}${done ? `<p class="idea">${T.tryIdeas}</p>` : ''}`, acts, stepRow(S.at, end, b('replay', T.replay))];
     });
   }
   function showBest() {
