@@ -98,18 +98,19 @@
     if (isLegal(location.hash.slice(1)) && !isLegal(view)) history.replaceState(null, '', location.pathname + location.search);
     // מסך פנימי מקבל צעד בהיסטוריה, כדי ש"אחורה" בטלפון יחזור לבית ולא יצא מהאתר
     if (view !== 'home' && !isLegal(view) && !(history.state && history.state.cp)) history.pushState({ cp: 1 }, '');
-    const cur = view === 'play' ? (S.mode === 'motif' ? 'mistake' : S.mode) : view === 'home' ? 'home' : '';
+    const cur = view === 'play' ? (S.mode === 'motif' ? 'mistake' : S.mode) : view === 'home' || view === 'weak' ? view : '';
     const link = (id, t, c) => `<button class="nl ${c || ''}" data-nav="${id}" ${cur === id ? 'aria-current="page"' : ''}>${t}</button>`;
     const [long, short, code] = T.other;
-    const n = document.getElementById('nav'); n.setAttribute('aria-label', T.nav);
+    const n = document.getElementById('nav'); n.setAttribute('aria-label', T.nav); n.classList.toggle('tabs', view !== 'play');
     n.innerHTML = `<button class="logo" data-nav="home" aria-label="chessProve, ${T.home}">chess<b>Prove</b></button>
-      <div class="links">${link('home', T.home, 'wide')}${link('mistake', T.mistakes)}${link('brilliant', T.brilliants)}${link('fav', T.favs, 'wide')}</div>
+      <div class="links">${link('home', T.home, 'wide')}${link('mistake', T.mistakes)}${link('brilliant', T.brilliants)}${link('fav', T.favs, 'wide')}${link('weak', T.weak, 'weak')}</div>
       <button class="nl lang" data-a="lang" lang="${code}" aria-label="${long}"><span class="long">${long}</span><span class="short">${short}</span></button>
       <button class="icon" data-nav="account" aria-label="${Account.me ? T.account : T.signin}" ${view === 'account' ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></button>`;
   }
   function navTo(id) {
     if (id === 'account') return go(Account.me ? 'account' : 'signin');
     if (id !== 'home' && !Account.me) return go('signup');
+    if (id === 'weak') return go('weak');
     if (id !== 'home' && pool(id).length) return openMode(id);
     goHome();
   }
@@ -264,6 +265,15 @@
       return `<h1>${T.prT}</h1>${best > 1 ? `<p class="lead">${T.prBest(best)}</p>` : ''}${res.length || played.length ? '' : `<p class="hintp">${T.prNone}</p>`}${motifHtml()}
         ${res.length ? `<div class="stats num"><div><b>${solved}</b><span>${T.statSolved}</span></div><div><b>${Math.round(first / res.length * 100)}%</b><span>${T.statFirst}</span></div><div><b>${Object.keys(db.done).length}</b><span>${T.statGames}</span></div></div>` : ''}
         ${phasesHtml()}${played.length ? `<section><h2>${T.playedBr}</h2><ul class="plist">${played.slice(0, 8).map((p) => `<li><a href="${esc(p.meta.url)}" target="_blank" rel="noopener"><bdi class="mv">${esc(p.san)}<span class="mini brilliant">${ICON.brilliant}</span></bdi><span>${T.vs} <bdi>${esc(p.meta.opp)}</bdi></span><span class="d">${T.moveNo(p.move)}, ${dateOf(p.meta.end)}</span></a></li>`).join('')}</ul></section>` : ''}
+        <div class="acts"><button class="btn" data-a="home">${T.homeBtn}</button></div>`;
+    },
+    // מפת חולשות: כל הטעויות שנאספו, גם אותה עמדה ממשחקים שונים, כי חזרה היא חלק מהחולשה
+    weak: () => {
+      const m = Themes.map(Object.values(db.puzzles).filter((p) => p.type === 'mistake' && paceOk(p))), a = Themes.main(m), pc = (n) => Math.round(n / m.n * 100);
+      if (m.n < 5 || !a) return `<h1>${T.weak}</h1><p class="lead">${T.wkWait(m.n)}</p><div class="acts"><button class="btn" data-a="home">${T.homeBtn}</button></div>`;
+      const row = (x) => `<div><span>${T.wk[x.k]}</span><span class="bar"><i style="width:${x.n / m.list[0].n * 100}%"></i></span><b class="num"><bdi>${pc(x.n)}%</bdi></b></div>`, rest = m.list.slice(5);
+      return `<h1>${T.weak}</h1><section class="daily"><p class="mot">${T.wkLine(pc(a.n), T.wk[a.k])}</p><p>${Themes.BROAD.includes(a.k) ? T.wkBroad : T.wkSides(a.fell, a.missed)}</p></section>
+        <section class="phases themes"><h2>${T.wkAll}</h2>${m.list.slice(0, 5).map(row).join('')}${rest.length ? `<details><summary>${T.wkMore(rest.length)}</summary>${rest.map(row).join('')}</details>` : ''}<p class="hintp">${T.wkNote(m.n)}</p></section>
         <div class="acts"><button class="btn" data-a="home">${T.homeBtn}</button></div>`;
     },
     done: () => {

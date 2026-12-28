@@ -6,6 +6,7 @@ window.LAYOUT = async (only) => {
   const meta = { color: 'w', myRating: 1512, oppRating: 1498, opp: 'averylongopponentname_2000', result: 'loss', tc: 'rapid', control: '900+10', url: 'https://www.chess.com/game/live/1', end: 1766000000 };
   const p = { id: 'x1', type: 'mistake', kind: 'blunder', grade: 'blunder', clock: '0:04:31', fen: 'rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5', ply: 8, prevFen: null, prevUci: null, prev: null, played: { san: 'h3', uci: 'h2h3' }, best: 'f3e5', before: 219, after: 60, alt: 60, refute: ['g4f3', 'd1f3'], lines: [{ uci: 'f3e5', score: 219, pv: ['f3e5'] }], accept: ['g4d1', 'c4f7', 'e8e7', 'c3d5'], meta };
   const db = { puzzles: { x1: p, x3: { ...p, id: 'x3', fen: p.fen.replace('0 5', '0 6') }, x2: { ...p, id: 'x2', type: 'brilliant', kind: 'brilliant', sac: { uci: 'f3e5', piece: 'q' } } }, done: { a: 1 }, res: { x1: { solved: true, firstTry: true } }, fav: { x1: 1 }, played: { a: { id: 'a', san: 'Nxe5', move: 23, meta } }, kpi: { sessions: [], first: [] } };
+  for (let i = 4; i < 9; i++) db.puzzles['x' + i] = { ...p, id: 'x' + i, lines: [{ uci: 'f3e5', score: 219, pv: ['f3e5', 'g4d1', 'c4f7', 'e8e7', 'c3d5'] }] }; // למפת החולשות
   const check = (w, name) => {
     const d = w.document, W = w.innerWidth, H = w.innerHeight, say = (t) => out.add(`${W}x${H} ${w.I18N.lang} ${name}: ${t}`);
     const tag = (e) => `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}${e.dataset.a ? '[' + e.dataset.a + ']' : ''}.${String(e.className.baseVal ?? e.className).split(' ')[0]} "${(e.textContent || '').trim().slice(0, 18)}"`;
@@ -28,7 +29,7 @@ window.LAYOUT = async (only) => {
       if (m.scrollHeight > m.clientHeight + 2) say(`text scrolls inside: ${m.clientHeight} of ${m.scrollHeight}`);
     }
   };
-  const run = async ([W, H], lang) => {
+  const run = async ([W, H], lang, signedIn) => {
     const f = document.createElement('iframe'); f.style.cssText = `width:${W}px;height:${H}px;border:0;position:fixed;left:0;top:0;opacity:.01`;
     document.body.append(f);
     // בלי רשת: מחליפים את fetch מיד כשהעמוד מתחיל להיטען, לפני שהקוד שלו רץ
@@ -40,6 +41,7 @@ window.LAYOUT = async (only) => {
     for (const h of ['privacy', 'terms', 'contact']) { w().location.hash = h; await wait(80); check(w(), h); }
     await c('.nav [data-nav=home]');
     if (q('[data-a=progress]')) { await c('[data-a=progress]'); check(w(), 'progress'); await c('[data-a=home]'); }
+    if (signedIn) { await c('.nav [data-nav=weak]'); check(w(), 'weak'); if (!q('.themes')) out.add(W + ' no weakness map'); await c('.nav [data-nav=home]'); }
     if (q('[data-go=signup]')) { await c('[data-go=signup]'); check(w(), 'signup'); await c('.nav [data-nav=home]'); await c('[data-mode=sample]', 400); } else await c('[data-mode=mistake]', 400);
     check(w(), 'puzzle');
     await c('[data-a=hint]'); check(w(), 'hint');
@@ -52,7 +54,7 @@ window.LAYOUT = async (only) => {
       localStorage.clear(); localStorage.setItem('chessprove:prefs', JSON.stringify({ user: signed ? 'erik' : '', lang, sound: false }));
       if (signed) { localStorage.setItem('chessprove:session', JSON.stringify({ uid: 'u', email: 'someone.with.long.name@example.com', chess: 'erik', until: 0, refresh: 'x', usage: null })); localStorage.setItem('chessprove:u:erik', JSON.stringify(db)); }
       const list = only || SIZES;
-      for (let i = 0; i < list.length; i += 3) { if (signed) localStorage.setItem('chessprove:u:erik', JSON.stringify(db)); await Promise.all(list.slice(i, i + 3).map((s) => run(s, lang))); }
+      for (let i = 0; i < list.length; i += 3) { if (signed) localStorage.setItem('chessprove:u:erik', JSON.stringify(db)); await Promise.all(list.slice(i, i + 3).map((s) => run(s, lang, signed))); }
     }
   } finally { localStorage.clear(); for (const k in saved) localStorage.setItem(k, saved[k]); }
   return out.size ? [...out].join('\n') : 'ALL OK';

@@ -1,7 +1,7 @@
 // עבודה בלי אינטרנט: קודם רשת, ואם אין – מהמטמון. להעלות את המספר בכל עדכון.
-const CACHE = 'chessprove-v27';
+const CACHE = 'chessprove-v28';
 const FILES = ['./', 'index.html', 'style.css', 'manifest.json', 'icon.svg', 'img/icon-192.png', 'fonts/heebo-hebrew.woff2', 'fonts/heebo-latin.woff2', 'engine/stockfish-19-lite-single.js', 'engine/stockfish-19-lite-single.wasm',
-  ...['i18n', 'config', 'legal', 'account', 'stats', 'chess', 'engine', 'brilliant', 'classify', 'chesscom', 'analysis', 'sound', 'board', 'training', 'motifs', 'app', 'logic-worker'].map((f) => `js/${f}.js`)];
+  ...['i18n', 'config', 'legal', 'account', 'stats', 'chess', 'engine', 'brilliant', 'classify', 'chesscom', 'analysis', 'sound', 'board', 'training', 'motifs', 'themes', 'app', 'logic-worker'].map((f) => `js/${f}.js`)];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('chessprove-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
