@@ -5,7 +5,10 @@
   const DRAWS = ['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient'];
 
   const fail = (code) => Object.assign(new Error(code), { code }); // הנוסח עצמו ב-i18n.js
-  async function get(url) {
+  // בקשה אחת בכל פעם, כמו ש-Chess.com מבקשת ממי שמשתמש ב-API שלה, גם כשסריקה ואימון פתיחה רצים יחד
+  let line = Promise.resolve();
+  function get(url) { const p = line.then(() => load(url)); line = p.catch(() => {}); return p; }
+  async function load(url) {
     // Chess.com מחזיר לפעמים שגיאה רגעית; מנסים שוב אחרי המתנה קצרה
     let r = null;
     for (const wait of [0, 1000, 3000]) {
