@@ -18,7 +18,7 @@
   const K = 'chessprove:';
   const read = (k, d) => { try { return JSON.parse(localStorage.getItem(K + k)) || d; } catch (e) { return d; } };
   const PACES = ['rapid', 'blitz', 'daily']; // בולט רק למי שבחר בו (prefs.bullet): שם הטעויות הן לרוב של שעון
-  const prefs = Object.assign({ user: '', classes: PACES, bullet: false, sound: true, lang: '' }, read('prefs', {}));
+  const prefs = Object.assign({ user: '', classes: PACES, bullet: false, sound: true, evalBar: true, lang: '' }, read('prefs', {}));
   prefs.classes = PACES.filter((k) => prefs.classes.includes(k)); // הגדרה ישנה יכולה להכיל בולט
   const paceOk = (p) => prefs.bullet || p.meta.tc !== 'bullet';
   if (!prefs.classes.length) prefs.classes = PACES;
@@ -98,23 +98,23 @@
     if (isLegal(location.hash.slice(1)) && !isLegal(view)) history.replaceState(null, '', location.pathname + location.search);
     // מסך פנימי מקבל צעד בהיסטוריה, כדי ש"אחורה" בטלפון יחזור לבית ולא יצא מהאתר
     if (view !== 'home' && !isLegal(view) && !(history.state && history.state.cp)) history.pushState({ cp: 1 }, '');
-    const cur = view === 'play' ? (S.mode === 'motif' ? 'mistake' : S.mode) : view === 'home' || view === 'weak' ? view : '';
+    const cur = view === 'play' ? (S.mode === 'motif' ? 'mistake' : S.mode) : view === 'home' || view === 'weak' || view === 'opening' ? view : '';
     const link = (id, t, c) => `<button class="nl ${c || ''}" data-nav="${id}" ${cur === id ? 'aria-current="page"' : ''}>${t}</button>`;
     const [long, short, code] = T.other;
     const n = document.getElementById('nav'); n.setAttribute('aria-label', T.nav); n.classList.toggle('tabs', view !== 'play');
     n.innerHTML = `<button class="logo" data-nav="home" aria-label="chessProve, ${T.home}">chess<b>Prove</b></button>
-      <div class="links">${link('home', T.home, 'wide')}${link('mistake', T.mistakes)}${link('brilliant', T.brilliants)}${link('fav', T.favs, 'wide')}${link('weak', T.weak, 'weak')}</div>
+      <div class="links">${link('home', T.home, 'wide')}${link('mistake', T.mistakes)}${link('brilliant', T.brilliants)}${link('fav', T.favs, 'wide')}${link('weak', T.weak, 'weak')}${link('opening', T.op, 'weak')}</div>
       <button class="nl lang" data-a="lang" lang="${code}" aria-label="${long}"><span class="long">${long}</span><span class="short">${short}</span></button>
       <button class="icon" data-nav="account" aria-label="${Account.me ? T.account : T.signin}" ${view === 'account' ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></button>`;
   }
   function navTo(id) {
     if (id === 'account') return go(Account.me ? 'account' : 'signin');
     if (id !== 'home' && !Account.me) return go('signup');
-    if (id === 'weak') return go('weak');
+    if (id === 'weak' || id === 'opening') return go(id);
     if (id !== 'home' && pool(id).length) return openMode(id);
     goHome();
   }
-  function go(v) { clearTimers(); S = null; view = v; note = ''; if (v === 'progress') measure(); render(); window.scrollTo(0, 0); const f = $('.field'); if (f && matchMedia('(pointer:fine)').matches) f.focus(); }
+  function go(v) { clearTimers(); S = null; view = v; note = ''; if (v === 'progress' || v === 'weak') measure(); if (v === 'opening') trainer(); render(); window.scrollTo(0, 0); const f = $('.field'); if (f && matchMedia('(pointer:fine)').matches) f.focus(); }
   function switchLang() {
     prefs.lang = I18N.lang === 'he' ? 'en' : 'he'; savePrefs(); setLang(prefs.lang); note = '';
     if (view !== 'play') return render();
@@ -127,6 +127,7 @@
   function pool(mode) {
     if (mode === 'sample') return SAMPLES;
     if (mode === 'daily') { const d = daily(); return d.ids.filter((id) => !d.done[id]).map((id) => db.puzzles[id]); }
+    if (mode === 'opening') return db.open ? db.open.items : [];
     if (mode === 'motif') return pool('mistake').filter((p) => Motifs.of(p) === focus);
     const mine = Object.values(db.puzzles).filter((p) => (mode === 'fav' ? db.fav[p.id] : p.type === mode && paceOk(p))), all = mode === 'fav' ? mine : unique(mine);
     const rank = (p) => { const r = db.res[p.id]; return !r ? 0 : r.solved ? 2 : 1; };
@@ -137,7 +138,7 @@
     const prem = Account.premium(), done = solvedPos();
     return Training.plan(db, { solved: (p) => done.has(posKey(p)), mistakes: pool('mistake'), brilliants: pool('brilliant'), m: prem ? 4 : 2, b: 1, fill: prem }, Training.today());
   }
-  const doneIn = (mode, p) => !!(db.res[p.id] && db.res[p.id].solved);
+  const doneIn = (mode, p) => (p.open ? !!db.open.ok[p.id] : !!(db.res[p.id] && db.res[p.id].solved));
   const open = (mode) => pool(mode).filter((p) => !doneIn(mode, p)).length;
   // חידות שנפתרו לא חוזרות כל עוד נשארו טעויות לא פתורות
   const locked = (mode) => (mode === 'brilliant' || mode === 'motif') && !open(mode) && open('mistake') > 0;
@@ -180,13 +181,47 @@
   async function measure() {
     const user = prefs.user, mine = db, old = Object.values(db.done).filter((x) => x === 1).length;
     if (!Account.me || !user || !old || db.accDone || measuring || (scan && !scan.over && !scan.err)) return;
-    const me = measuring = { n: 0 }, alive = () => measuring === me && db === mine, show = () => { if (view === 'progress') render(); };
+    const me = measuring = { n: 0 }, alive = () => measuring === me && db === mine, show = () => { if (view === 'progress' || view === 'weak') render(); };
     const q = new Analysis.GameQueue(); let ok = true;
     ChessCom.games(user, { classes: prefs.classes.concat(prefs.bullet ? 'bullet' : []), from: 0, to: Date.now() / 1000, limit: 20, alive: () => alive() && me.n < old, skip: (url) => db.done[url] !== 1 }, (g) => { me.n++; q.push(g); })
       .catch(() => { ok = false; }).then(() => q.close());
     const r = await Analysis.scanGames(q, user, { emit() {}, gameDone(raw, acc) { if (alive() && raw) { db.done[raw.url] = acc; save(); show(); } } }, true).catch(() => ({}));
     if (alive() && ok && r.finished) { db.accDone = 1; save(); }
     if (measuring === me) { measuring = null; show(); }
+  }
+  // ---------- אימון פתיחה ----------
+  // קורא מאות משחקים אחרונים (רק את ההתחלה שלהם) ומחפש מהלכים חוזרים שהם טעות. רץ בכניסה ללשונית, לכל היותר פעם ביום
+  let opRun = null; // { f: התקדמות 0..1, err }
+  const opKey = () => prefs.classes.concat(prefs.bullet ? 'bullet' : []).join();
+  async function trainer(force) {
+    if (!Account.me || !prefs.user || (opRun && !opRun.err) || (!force && db.open && db.open.k === opKey() && Date.now() - db.open.t < 864e5)) return;
+    const me = opRun = { f: 0 }, mine = db, user = prefs.user, k = opKey(), now = Date.now() / 1000, alive = () => opRun === me && db === mine;
+    if (view === 'opening') render();
+    try {
+      const games = await ChessCom.games(user, { classes: k.split(','), from: now - 63072e3, to: now, limit: 300, alive });
+      if (!alive()) return;
+      const t = Openings.tree(games, user), half = Math.floor((navigator.hardwareConcurrency || 2) / 2);
+      const items = await Openings.find(t, Math.max(1, Math.min(scan && !scan.over ? 1 : 3, half)), { alive, progress(f) { me.f = f; const e = $('#opf'); if (e && alive()) e.style.transform = `scaleX(${f})`; } });
+      if (!alive()) return;
+      const ok = {}; items.forEach((p) => { if (db.open && db.open.ok[p.id]) ok[p.id] = 1; });
+      db.open = { t: Date.now(), k, games: t.games, habits: Openings.habits(t), items, ok }; opRun = null; save();
+      if (S && S.mode === 'opening') return; // באמצע תרגול: הרשימה החדשה תופיע בחזרה ללשונית
+    } catch (e) { if (!alive()) return; me.err = T.err[e.code] ? e.code : 'offline'; }
+    if (view === 'opening') render();
+  }
+  function openingHtml() {
+    const o = db.open, run = opRun && !opRun.err, home = `<button class="btn" data-a="home">${T.homeBtn}</button>`;
+    const state = opRun && opRun.err ? `<p class="err" role="alert">${T.err[opRun.err]}</p>` : run ? `<div class="scan" role="status"><p>${T.opRun}</p><div class="track"><i id="opf" style="transform:scaleX(${opRun.f})"></i></div></div>` : '';
+    const again = `<button class="btn" data-a="opscan" ${run ? 'disabled' : ''}>${T.opAgain}</button>`;
+    if (!o) return `<h1>${T.op}</h1><p class="lead">${T.opLead}</p>${state}<div class="acts">${opRun && opRun.err ? again : ''}${home}</div>`;
+    const left = o.items.filter((p) => !o.ok[p.id]).length;
+    const row = (p) => `<button class="om" data-om="${o.items.indexOf(p)}"><bdi class="path">${esc(Openings.text(p.path, 8)) || T.opStart}</bdi><span><bdi class="mv">${esc(p.played.san)}<span class="mini ${p.grade}">${ICON[p.grade]}</span></bdi> ${T.opTimes(p.n, p.of)}</span>${o.ok[p.id] ? `<span class="ok">✓ ${T.opOk}</span>` : ''}</button>`;
+    const habit = (h) => `<li>${T.opHabit(h.color, h.vs && bdi(h.vs), bdi(h.san), Math.round(h.n / h.of * 100))}</li>`, rest = o.items.slice(5);
+    return `<h1>${T.op}</h1><p class="lead">${T.opLead}</p>${state}
+      ${o.items.length ? `<section class="daily"><p class="mot">${T.opFound(o.items.length)}</p><button class="btn main" data-mode="opening">${left ? T.opGo : T.moAgain}</button></section>
+      <section><h2>${T.opList}</h2><div class="oms">${o.items.slice(0, 5).map(row).join('')}</div>${rest.length ? `<details class="more"><summary>${T.opMore(rest.length)}</summary><div class="oms">${rest.map(row).join('')}</div></details>` : ''}</section>` : `<p>${o.games < 10 ? T.opFew(o.games) : T.opNone}</p>`}
+      ${o.habits.length ? `<section><h2>${T.opHabits}</h2><ul class="habits">${o.habits.map(habit).join('')}</ul></section>` : ''}
+      <p class="hintp">${T.opNote(o.games)}</p><div class="acts">${again}${home}</div>`;
   }
   function stopScan() { Analysis.stopScan(); scan = measuring = null; view = 'home'; render(); }
 
@@ -270,12 +305,13 @@
     // מפת חולשות: כל הטעויות שנאספו, גם אותה עמדה ממשחקים שונים, כי חזרה היא חלק מהחולשה
     weak: () => {
       const m = Themes.map(Object.values(db.puzzles).filter((p) => p.type === 'mistake' && paceOk(p))), a = Themes.main(m), pc = (n) => Math.round(n / m.n * 100);
-      if (m.n < 5 || !a) return `<h1>${T.weak}</h1><p class="lead">${T.wkWait(m.n)}</p><div class="acts"><button class="btn" data-a="home">${T.homeBtn}</button></div>`;
+      if (m.n < 5 || !a) return `<h1>${T.weak}</h1><p class="lead">${T.wkWait(m.n)}</p>${phasesHtml()}<div class="acts"><button class="btn" data-a="home">${T.homeBtn}</button></div>`;
       const row = (x) => `<div><span>${T.wk[x.k]}</span><span class="bar"><i style="width:${x.n / m.list[0].n * 100}%"></i></span><b class="num"><bdi>${pc(x.n)}%</bdi></b></div>`, rest = m.list.slice(5);
       return `<h1>${T.weak}</h1><section class="daily"><p class="mot">${T.wkLine(pc(a.n), T.wk[a.k])}</p><p>${Themes.BROAD.includes(a.k) ? T.wkBroad : T.wkSides(a.fell, a.missed)}</p></section>
-        <section class="phases themes"><h2>${T.wkAll}</h2>${m.list.slice(0, 5).map(row).join('')}${rest.length ? `<details><summary>${T.wkMore(rest.length)}</summary>${rest.map(row).join('')}</details>` : ''}<p class="hintp">${T.wkNote(m.n)}</p></section>
+        <section class="phases themes"><h2>${T.wkAll}</h2>${m.list.slice(0, 5).map(row).join('')}${rest.length ? `<details><summary>${T.wkMore(rest.length)}</summary>${rest.map(row).join('')}</details>` : ''}<p class="hintp">${T.wkNote(m.n)}</p></section>${phasesHtml()}
         <div class="acts"><button class="btn" data-a="home">${T.homeBtn}</button></div>`;
     },
+    opening: openingHtml,
     done: () => {
       const day = daily(), n = day.ids.length, ok = day.ids.filter((id) => day.done[id] === 1).length, more = open('mistake'), gone = solvedPos(), back = Training.dueOn(db, Training.today() + 1, (p) => paceOk(p) && (!more || !gone.has(posKey(p)))), sn = Training.streak(db, Training.today());
       return `<div class="fin"><p class="big num">🔥 ${sn}</p><h1>${T.fT}</h1><p class="lead">${T.fStreak(sn)}</p>${dots(day)}<p>${T.fScore(ok, n)}</p>${back ? `<p class="hintp">${T.fBack(back)}</p>` : ''}</div>
@@ -308,11 +344,11 @@
   const SAMPLES = [{ id: 'sample', type: 'brilliant', kind: 'brilliant', fen: 'rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5', ply: 8, prevFen: null, prevUci: null, prev: null, played: { san: 'h3', uci: 'h2h3' }, best: 'f3e5', before: 219, after: 60, alt: 60, sac: { uci: 'f3e5', piece: 'q' },
     lines: [{ uci: 'f3e5', score: 219, pv: ['f3e5'] }, { uci: 'h2h3', score: 60, pv: ['h2h3'] }], accept: ['g4d1', 'c4f7', 'e8e7', 'c3d5'], meta: { color: 'w', myRating: 1200, oppRating: 1200, end: 0 } }];
   const guest = (p) => p.id === 'sample'; // לא מהמשחקים של השחקן: בלי מכסה ובלי שמירה
-  const free1 = (p) => guest(p) || Account.can(p.type, p.id);
+  const free1 = (p) => guest(p) || p.open || Account.can(p.type, p.id);
   function wall(mode) { go('premium'); limited = mode; render(); }
   // רושם את החידה במכסה היומית. false = אי אפשר לפתוח אותה עכשיו
   async function claim(p, mode) {
-    if (guest(p)) return true;
+    if (guest(p) || p.open) return true;
     try { if (await Account.use(p.type, p.id)) return true; wall(mode); } catch (e) { goHome(); $app.querySelector('.home').insertAdjacentHTML('afterbegin', `<p class="err" role="alert">${T.err[e.code] || T.err.net}</p>`); }
     return false;
   }
@@ -327,9 +363,9 @@
     if (!ok) return;
     clearTimers(); markSession();
     view = 'play';
-    S = { mode, seen: {}, p: null };
+    S = { mode, seen: {}, p: null, redo: mode === 'opening' && !open(mode) };
     paintNav();
-    $app.innerHTML = `<main class="play"><header class="top"><button class="icon back" data-a="home">←</button><div class="ctx" id="ctx"></div><button class="icon" id="pen" data-a="pen"><svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M9 5h10v10"/></svg></button><button class="icon" id="snd" data-a="sound"></button><button class="icon" id="fav" data-a="fav" ${mode === 'sample' ? 'hidden' : ''}>☆</button></header>
+    $app.innerHTML = `<main class="play ${prefs.evalBar ? '' : 'noeval'}"><header class="top"><button class="icon back" data-a="home">←</button><div class="ctx" id="ctx"></div><button class="icon" id="pen" data-a="pen"><svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M9 5h10v10"/></svg></button><button class="icon" id="evb" data-a="evalbar"><svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="3" width="8" height="18" rx="2"/><path d="M8 12h8v7a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2z" fill="currentColor"/></svg></button><button class="icon" id="snd" data-a="sound"></button><button class="icon" id="fav" data-a="fav" ${mode === 'sample' || mode === 'opening' ? 'hidden' : ''}>☆</button></header>
       <div class="stage"><div class="boardwrap"><div class="eval" id="eval" role="img"><i></i><span class="num"></span></div><div id="board"></div></div><section class="panel" id="panel" aria-live="polite"></section></div></main>`;
     // בהסבר ובניתוח מותר להזיז את שני הצדדים; בחידה רק את הצד שלך
     board = new Board($('#board'), { onMove, canMove: (c) => S.p && (S.state === 'proof' || S.state === 'explore' || c === S.p.meta.color) });
@@ -342,7 +378,7 @@
     if (S.mode === 'daily' && Training.complete(db.day)) return go('done');
     if (opening) return;
     const [mode, rest] = upNext(), n = rest.find(free1);
-    if (!n) return rest.length ? wall(rest[0].type) : goHome();
+    if (!n) return S.mode === 'opening' ? go('opening') : rest.length ? wall(rest[0].type) : goHome();
     clearTimers(); opening = true; const me = S;
     const ok = await claim(n, n.type); opening = false;
     if (ok && S === me) { S.mode = mode; paintNav(); loadPuzzle(n); }
@@ -350,6 +386,7 @@
   // מה בא עכשיו: [מצב, חידות לפי הסדר]. קודם כל מה שלא נפתר, כולל מה שדילגו עליו, ורק כשאין כזה חוזרים לפתורות
   function upNext() {
     const m = S.mode, q = pool(m), fresh = q.filter((p) => !S.seen[p.id]), left = (k) => pool(k).filter((p) => !doneIn(k, p) && p.id !== S.p.id);
+    if (m === 'opening') return [m, S.redo ? fresh : fresh.filter((p) => !doneIn(m, p))]; // redo = הכול כבר נלמד, ועוברים שוב על הכול
     if (m === 'daily' || m === 'fav') return [m, fresh.sort((a, b) => doneIn(m, a) - doneIn(m, b))];
     const now = fresh.filter((p) => !doneIn(m, p)); if (now.length) return [m, now];
     const skipped = left(m); if (skipped.length) { S.seen = {}; return [m, skipped]; }
@@ -394,12 +431,14 @@
     const p = S.p, m = p.meta, k = $('.back');
     k.textContent = T.dir === 'rtl' ? '→' : '←'; k.setAttribute('aria-label', T.back);
     $('#fav').setAttribute('aria-label', T.fav);
-    paintSound(); paintPen();
+    paintSound(); paintPen(); paintBar();
     if (S.mode === 'sample') { $('#ctx').innerHTML = `<b>${T.sampleCtx}</b><span>${T.samplePlace}</span>`; return; }
+    if (p.open) { $('#ctx').innerHTML = `<b>${p.name ? `<bdi>${esc(p.name)}</bdi>` : T.op}</b><span class="path"><bdi>${esc(Openings.text(p.path, 4)) || T.opStart}</bdi></span>`; return; }
     $('#ctx').innerHTML = `<b class="who">${T.vs} <bdi class="opp">${esc(m.opp)}</bdi> <bdi class="num rt">(${m.oppRating})</bdi> <i class="res-${m.result}">${T.res[m.result]}</i></b><span>${control(m)} · ${dateOf(m.end)} · ${T.moveNo(Math.floor(p.ply / 2) + 1)}${p.clock ? ` · ${T.left(`<bdi>${esc(p.clock.replace(/^0:/, ''))}</bdi>`)}` : ''}</span>`;
     paintFav();
   }
   function paintSound() { const e = $('#snd'); if (e) { e.textContent = prefs.sound ? '🔊' : '🔇'; e.setAttribute('aria-label', prefs.sound ? T.soundOff : T.soundOn); } }
+  function paintBar() { const e = $('#evb'), on = prefs.evalBar; $('.play').classList.toggle('noeval', !on); e.classList.toggle('off', !on); e.setAttribute('aria-pressed', on); e.title = on ? T.barOff : T.barOn; e.setAttribute('aria-label', e.title); }
   function paintPen() { const e = $('#pen'), on = board.drawMode; e.classList.toggle('on', on); e.setAttribute('aria-pressed', on); e.setAttribute('aria-label', T.draw); e.title = T.draw; }
   function togglePen() {
     board.drawMode = !board.drawMode; board.selected = -1; board.render(); paintPen();
@@ -427,6 +466,7 @@
     setEval(p.before);
     panel(() => {
       const col = T.color[p.meta.color];
+      if (p.open) return [`<h2>${T.askT}</h2><p>${T.opAsk(bdi(p.played.san), p.n, p.of, col)}</p>`, b('reveal', T.bestBtn, 'main') + `<button class="btn" data-a="hint" ${S.hintShown === 2 ? 'disabled' : ''}>${S.hintShown ? T.hint2 : T.hint}</button>` + b('next', T.skip)];
       return [p.type === 'brilliant' ? `<h2>${mark('brilliant')}${T.askBrT}</h2><p>${T.askBr(col)}</p>` : `<h2>${T.askT}</h2><p>${S.again ? T.askAgain(col) : T.ask(p.kind === 'miss', col)}</p>`,
         `<button class="btn" data-a="hint" ${S.hintShown === 2 ? 'disabled' : ''}>${S.hintShown ? T.hint2 : T.hint}</button>` + b('reveal', T.reveal) + b('next', T.skip)];
     });
@@ -443,6 +483,7 @@
 
   function record(grade, ok) {
     if (guest(S.p)) return;
+    if (S.p.open) { if (ok && !S.hints && !S.graded) { db.open.ok[S.p.id] = 1; save(); } S.graded = true; return; }
     const id = S.p.id, was = db.res[id];
     const r = db.res[id] = was || { grade, firstTry: ok && !S.hints, hints: S.hints, solved: false };
     if (ok && !r.solved) { r.solved = true; r.at = Date.now(); markSession().solved++; }
@@ -470,15 +511,22 @@
     }
     if (!S || S.run !== run) return;
     S.state = 'feedback';
+    const same = u === p.played.uci; if (p.open && same) r.grade = p.grade; // המהלך הקבוע שלו אף פעם לא פותר את החידה
     const strong = strongR(r), ok = p.type === 'brilliant' ? r.grade === 'brilliant' : strong;
     record(r.grade, ok); S.last = { u, san: done.san, r, ok }; S.solvedNow = S.solvedNow || ok;
     show(g, { badge: badge(done.to, r.grade) });
     setEval(r.score); ok ? Sound.good() : strong ? 0 : Sound.bad();
-    const same = u === p.played.uci, head = () => `<h2>${mark(r.grade)}${T.grades[r.grade][0]}</h2>`;
+    const head = () => `<h2>${mark(r.grade)}${T.grades[r.grade][0]}</h2>`;
     if (p.type === 'brilliant') {
       panel(() => [`${head()}<p>${ok ? T.brOk(name, sacText(), ev(r.score)) : strong ? T.brStrong(name) : same ? T.brSame(name) : T.insteadOf(name, ev(r.score), ev(p.before))}</p>`,
         ok ? b('proof', T.proofBr, 'main auto') : b('retry', T.retry, 'main') + (strong ? '' : b('why', T.whyBtn)) + b('reveal', T.reveal)]);
       if (ok) auto(3200);
+      return;
+    }
+    if (p.open) {
+      panel(() => [`${head()}<p>${same ? T.opSame(name) : ok ? r.grade === 'best' ? T.bestP(name) : T.holdP(name, ev(r.score)) : T.insteadOf(name, ev(r.score), ev(p.before))}</p>`,
+        ok ? b('good', T.opLine, 'main auto') : b('retry', T.retry, 'main') + b('good', T.bestBtn) + (same ? b('proof', T.whyBtn) : canWhy() ? b('why', T.whyBtn) : '')]);
+      if (ok) auto(3000);
       return;
     }
     panel(() => [`${head()}<p>${r.grade === 'tricky' ? T.trickyP(name, T.idea[r.idea], ok, ev(r.score))
@@ -489,13 +537,14 @@
   }
   function auto(ms) {
     const run = S.run, x = $('.btn.auto'); if (x) x.style.setProperty('--t', ms + 'ms');
-    S.timer = setTimeout(() => { if (S && S.run === run) proof(); }, ms);
+    S.timer = setTimeout(() => { if (S && S.run === run) (S.p.open ? good : proof)(); }, ms);
   }
   const sacText = () => { const s = S.p.sac; return s ? T.sacOf(T.piece[s.piece][0]) : ''; };
 
   function reveal() {
     clearTimers();
     const p = S.p; record('blunder', false);
+    if (p.open) return good();
     S.state = 'feedback'; board.interactive = false;
     const g = posGame(), m = g.move(mv(p.best)), gr = p.type === 'brilliant' ? 'brilliant' : 'best';
     show(g, { animate: true, badge: badge(m.to, gr) }); Sound.forMove(m, g); setEval(p.before);
@@ -507,7 +556,7 @@
   const material = (g, c) => g.board.reduce((s, x) => s + (x ? (Chess.colorOf(x) === c ? 1 : -1) * Brilliant.VAL[x.toLowerCase()] : 0), 0);
   // בונה את רצף ההפרכה: המהלך המקורי ועוד 3–6 חצאי מהלכים, ועוצר היכן שהנזק נראה הכי ברור
   function buildLine(p) {
-    const seq = p.type === 'brilliant' ? [p.best, ...p.accept] : [p.played.uci, ...p.refute];
+    const seq = p.good ? p.lines[0].pv : p.type === 'brilliant' ? [p.best, ...p.accept] : [p.played.uci, ...p.refute];
     const g = posGame(), me = p.meta.color, steps = [], base = material(g, me);
     for (const u of seq.slice(0, 7)) {
       const m = g.move(mv(u)); if (!m) break;
@@ -517,6 +566,7 @@
       if (g.isGameOver()) break;
     }
     let end = steps.length;
+    if (p.good) return steps;
     if (!steps[end - 1].over && end > 4) {
       const sign = p.type === 'brilliant' ? 1 : -1;
       let best = 4;
@@ -553,7 +603,7 @@
   async function demo(v) {
     clearTimers();
     S.state = 'loading'; S.playing = false; board.interactive = false;
-    if (v.type === 'mistake' && !v.mine && !v.grade) {
+    if (v.type === 'mistake' && !v.good && !v.mine && !v.grade) {
       const run = S.run, had = v.prev !== undefined;
       try { v = { ...v, grade: await Analysis.gradePlayed(engine(), v) }; } catch (e) { /* נשאר ?? */ }
       if (!S || S.run !== run) return;
@@ -564,6 +614,7 @@
     playFrom(0);
   }
   const proof = () => demo(S.p);
+  const good = () => demo({ ...S.p, good: true }); // המהלך הנכון עם וריאנט לדוגמה (אימון פתיחה)
   // יש מה להסביר כשהמהלך שנוסה חלש, ובחידת טעות – רק אם הוא שונה מהמהלך מהמשחק (שמוסבר ממילא)
   const canWhy = () => !!S.last && !strongR(S.last.r) && (S.p.type === 'brilliant' || S.last.u !== S.p.played.uci);
   async function why() {
@@ -585,7 +636,7 @@
     const p = S.v;
     if (n === 0) return p.before;
     if (S.pev[n] !== undefined) return S.pev[n];
-    if (n === 1) return (S.pev[1] = p.type === 'brilliant' ? p.before : p.after);
+    if (n === 1) return (S.pev[1] = p.good || p.type === 'brilliant' ? p.before : p.after);
     const pev = S.pev, g = gameAt(n);
     if (g.isCheckmate()) return (pev[n] = g.turn === p.meta.color ? -Engine.MATE : Engine.MATE);
     if (g.isDraw()) return (pev[n] = 0);
@@ -607,7 +658,7 @@
     if (S && S.run === run) { S.playing = false; proofPanel(); if (S.at) lines(S.an, gameAt(S.at).fen()).catch(() => {}); }
   }
   async function stepTo(n, animate, run) {
-    const p = S.v, gr = p.type === 'brilliant' ? 'brilliant' : p.grade || 'blunder';
+    const p = S.v, gr = p.good ? 'best' : p.type === 'brilliant' ? 'brilliant' : p.grade || 'blunder';
     S.at = n; S.best = false;
     const g = gameAt(n), s = S.steps[n - 1];
     show(g, { animate, badge: n === 1 ? badge(s.to, gr) : null });
@@ -627,13 +678,14 @@
   const stepRow = (at, end, mid) => `<div class="steps"><button class="btn" data-a="back" ${at ? '' : 'disabled'}>${T.stepBack}</button>${mid}<button class="btn" data-a="fwd" ${end ? 'disabled' : ''}>${T.stepFwd}</button></div>`;
   function proofPanel() {
     panel(() => {
-      const p = S.v, br = p.type === 'brilliant', gr = br ? 'brilliant' : p.grade || 'blunder', end = S.at >= S.steps.length, done = end || !S.playing;
-      const line = `<div class="line">${S.steps.map((s, i) => `<button data-step="${i + 1}" class="${i + 1 === S.at ? 'cur' : ''} ${i === 0 ? (br ? 'wow' : 'bad') : ''}">${esc(s.san)}${i === 0 ? `<span class="mini ${gr}">${ICON[gr]}</span>` : ''}</button>`).join('')}</div>`;
+      const p = S.v, br = p.type === 'brilliant', gr = p.good ? 'best' : br ? 'brilliant' : p.grade || 'blunder', end = S.at >= S.steps.length, done = end || !S.playing;
+      const line = `<div class="line">${S.steps.map((s, i) => `<button data-step="${i + 1}" class="${i + 1 === S.at ? 'cur' : ''} ${i === 0 ? (br || p.good ? 'wow' : 'bad') : ''}">${esc(s.san)}${i === 0 ? `<span class="mini ${gr}">${ICON[gr]}</span>` : ''}</button>`).join('')}</div>`;
       const h = S.best ? `<h2>${T.rightMove(bdi(san(S.p.fen, S.p.best)))}</h2><p>${T.evalIs(ev(S.p.before))}</p>`
+        : p.good ? `<h2>${T.rightMove(bdi(S.steps[0].san))}</h2><p>${T.opWhy(ev(p.before), bdi(p.played.san), ev(p.after))}</p>`
         : `<h2>${br ? T.ifTakes : p.mine ? T.whyT(bdi(p.played.san)) : `${mark(gr)}<span>${T.playedT(bdi(p.played.san))}</span>`}</h2><p>${done ? proofText(S.steps) : br ? T.runBr : p.mine ? T.runMine : T.runGame}</p>`;
-      const acts = p.mine ? b('retry', T.retry, 'main') + b('explore', T.analyze) + (S.p.type === 'mistake' ? b('proof', T.proofGame) : '') + b('reveal', T.reveal) + b('next', nextT())
+      const acts = S.p.open ? b('next', nextT(), 'main') + (p.good ? b('proof', T.whyT(bdi(S.p.played.san))) : b('good', T.bestBtn)) + b('explore', T.analyze) + (S.solvedNow ? '' : b('retry', T.retry)) : p.mine ? b('retry', T.retry, 'main') + b('explore', T.analyze) + (S.p.type === 'mistake' ? b('proof', T.proofGame) : '') + b('reveal', T.reveal) + b('next', nextT())
         : b('next', nextT(), 'main') + b('explore', T.analyze) + (S.solvedNow ? '' : b('retry', T.retry)) + (canWhy() ? b('why', T.whyT(bdi(S.last.san))) : '') + (S.solvedNow || S.tries ? b('best', T.bestBtn) : '');
-      return [`${h}${line}${done ? `<p class="idea">${T.tryIdeas}</p>` : ''}`, acts, stepRow(S.at, end, b('replay', T.replay))];
+      return [`${h}${line}${done && !S.p.open ? `<p class="idea">${T.tryIdeas}</p>` : ''}`, acts, stepRow(S.at, end, b('replay', T.replay))];
     });
   }
   function showBest() {
@@ -648,7 +700,7 @@
     clearTimers();
     const v = S.v, br = v.type === 'brilliant';
     S.x = { at: S.at, moves: S.steps.slice(0, S.at).map((s, i) => ({ u: s.u, san: s.san, to: s.to, m: s.m,
-      r: i ? null : { grade: br ? 'brilliant' : v.grade || 'blunder', score: br ? v.before : v.after, better: br ? null : san(S.p.fen, S.p.best) } })) };
+      r: i ? null : v.good ? { grade: 'best', score: v.before, better: null } : { grade: br ? 'brilliant' : v.grade || 'blunder', score: br ? v.before : v.after, better: br ? null : san(S.p.fen, S.p.best) } })) };
     S.state = 'explore'; S.playing = false;
   }
   function explore() { enterExplore(); xShow(S.x.at, false); }
@@ -772,7 +824,7 @@
   }
   // נכנסים לחשבון: טוענים את הנתונים של השחקן ומתחילים לנתח אם אין חידות
   function enterApp() {
-    prefs.user = Account.me.chess; savePrefs(); Analysis.stopScan(); scan = measuring = null; loadDb();
+    prefs.user = Account.me.chess; savePrefs(); Analysis.stopScan(); scan = measuring = opRun = null; loadDb();
     if (!prefs.user) return go('account');
     if (Object.keys(db.puzzles).length) { goHome(); return checkNew(); }
     view = 'wait'; startScan();
@@ -805,7 +857,7 @@
     } catch (e) { if (view === at) say(T.err[e.code] ? e.code : 'net'); }
     btn.disabled = false;
   }
-  function signOut() { Analysis.stopScan(); scan = measuring = null; Account.signOut(); prefs.user = ''; savePrefs(); loadDb(); goHome(); }
+  function signOut() { Analysis.stopScan(); scan = measuring = opRun = null; Account.signOut(); prefs.user = ''; savePrefs(); loadDb(); goHome(); }
   async function delAccount() {
     const x = $('[data-a=del]');
     if (!x.dataset.sure) { x.dataset.sure = 1; x.textContent = T.delSure; x.classList.add('danger'); return; }
@@ -814,7 +866,9 @@
     try { await Account.remove(); localStorage.removeItem(key); signOut(); } catch (e) { x.disabled = false; $('#ferr').textContent = T.err[e.code] || T.err.net; }
   }
   const ACT = {
-    home: goHome, next: nextPuzzle, hint, reveal, proof, why, free, undo: undoFree, best: showBest, explore, xbest: xBest, line: () => demo(S.v), lang: switchLang, stop: stopScan,
+    home: () => (S && S.mode === 'opening' ? go('opening') : goHome()),
+    opscan: () => { opRun = null; trainer(true); },
+    evalbar: () => { prefs.evalBar = !prefs.evalBar; savePrefs(); paintBar(); }, next: nextPuzzle, hint, reveal, proof, good, why, free, undo: undoFree, best: showBest, explore, xbest: xBest, line: () => demo(S.v), lang: switchLang, stop: stopScan,
     retry: () => solveState(false), replay: () => playFrom(0), back: () => manual(-1), fwd: () => manual(1),
     fav: () => { const id = S.p.id; if (db.fav[id]) delete db.fav[id]; else db.fav[id] = 1; save(); paintFav(); },
     pen: togglePen,
@@ -830,6 +884,7 @@
     else if (t.dataset.star) { stars = stars === +t.dataset.star ? 0 : +t.dataset.star; paintStars(); }
     else if (t.dataset.go) go(t.dataset.go);
     else if (t.dataset.focus) { focus = t.dataset.focus; openMode('motif'); }
+    else if (t.dataset.om) openMode('opening', db.open.items[+t.dataset.om].id);
     else if (t.dataset.mode) openMode(t.dataset.mode);
     else if (t.dataset.step && S.state === 'explore') xShow(+t.dataset.step, false);
     else if (t.dataset.step) { clearTimers(); S.playing = false; stepTo(+t.dataset.step, false, S.run); }

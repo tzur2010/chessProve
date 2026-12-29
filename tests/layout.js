@@ -7,6 +7,8 @@ window.LAYOUT = async (only) => {
   const p = { id: 'x1', type: 'mistake', kind: 'blunder', grade: 'blunder', clock: '0:04:31', fen: 'rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5', ply: 8, prevFen: null, prevUci: null, prev: null, played: { san: 'h3', uci: 'h2h3' }, best: 'f3e5', before: 219, after: 60, alt: 60, refute: ['g4f3', 'd1f3'], lines: [{ uci: 'f3e5', score: 219, pv: ['f3e5'] }], accept: ['g4d1', 'c4f7', 'e8e7', 'c3d5'], meta };
   const db = { puzzles: { x1: p, x3: { ...p, id: 'x3', fen: p.fen.replace('0 5', '0 6') }, x2: { ...p, id: 'x2', type: 'brilliant', kind: 'brilliant', sac: { uci: 'f3e5', piece: 'q' } } }, done: { a: 1 }, res: { x1: { solved: true, firstTry: true } }, fav: { x1: 1 }, played: { a: { id: 'a', san: 'Nxe5', move: 23, meta } }, kpi: { sessions: [], first: [] } };
   for (let i = 4; i < 9; i++) db.puzzles['x' + i] = { ...p, id: 'x' + i, lines: [{ uci: 'f3e5', score: 219, pv: ['f3e5', 'g4d1', 'c4f7', 'e8e7', 'c3d5'] }] }; // למפת החולשות
+  const om = { ...p, id: 'o:1', open: true, grade: 'inaccuracy', n: 5, of: 12, name: 'Queens Pawn Opening Chigorin Variation', path: 'd4 d5 Nc3 Nf6 Bf4 Nc6 Nb5 e5 Bxe5 Bd6 Nxd6+ cxd6'.split(' '), refute: ['g4f3', 'd1f3', 'g8f6', 'd2d3', 'b8c6'], lines: [{ uci: 'f3e5', score: 219, pv: ['f3e5', 'g4d1', 'c4f7', 'e8e7', 'c3d5'] }] };
+  db.open = { t: Date.now(), k: 'rapid,blitz,daily', games: 287, ok: { 'o:2': 1 }, items: [1, 2, 3, 4, 5, 6, 7].map((i) => ({ ...om, id: 'o:' + i })), habits: [{ color: 'w', vs: '', san: 'e4', n: 90, of: 100 }, { color: 'b', vs: 'e4', san: 'c5', n: 40, of: 60 }] };
   const check = (w, name) => {
     const d = w.document, W = w.innerWidth, H = w.innerHeight, say = (t) => out.add(`${W}x${H} ${w.I18N.lang} ${name}: ${t}`);
     const tag = (e) => `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}${e.dataset.a ? '[' + e.dataset.a + ']' : ''}.${String(e.className.baseVal ?? e.className).split(' ')[0]} "${(e.textContent || '').trim().slice(0, 18)}"`;
@@ -41,7 +43,10 @@ window.LAYOUT = async (only) => {
     for (const h of ['privacy', 'terms', 'contact']) { w().location.hash = h; await wait(80); check(w(), h); }
     await c('.nav [data-nav=home]');
     if (q('[data-a=progress]')) { await c('[data-a=progress]'); check(w(), 'progress'); await c('[data-a=home]'); }
-    if (signedIn) { await c('.nav [data-nav=weak]'); check(w(), 'weak'); if (!q('.themes')) out.add(W + ' no weakness map'); await c('.nav [data-nav=home]'); }
+    if (signedIn) { await c('.nav [data-nav=weak]'); check(w(), 'weak'); if (!q('.themes')) out.add(W + ' no weakness map');
+      await c('.nav [data-nav=opening]'); check(w(), 'opening'); if (!q('.om')) out.add(W + ' no opening list');
+      else { await c('[data-mode=opening]', 400); check(w(), 'opening puzzle'); await c('[data-a=evalbar]'); await c('[data-a=reveal]', 500); await c('.line [data-step]', 200); check(w(), 'opening line'); await c('[data-a=evalbar]'); await c('.top [data-a=home]'); if (!q('.om')) out.add(W + ' back from opening'); }
+      await c('.nav [data-nav=home]'); }
     if (q('[data-go=signup]')) { await c('[data-go=signup]'); check(w(), 'signup'); await c('.nav [data-nav=home]'); await c('[data-mode=sample]', 400); } else await c('[data-mode=mistake]', 400);
     check(w(), 'puzzle');
     await c('[data-a=hint]'); check(w(), 'hint');
