@@ -1,6 +1,6 @@
 // אימון יומי, רצף ימים וחזרה על טעויות. חישוב בלבד, בלי מסך; הנתונים נשמרים בתוך db שב-app.js.
 // db.day = { d, ids, done: { id: 1 נכון מיד | 2 לא } } , db.streak = { last, n, best }
-// db.srs[id] = { due, step }: חידה שלא נפתרה מיד חוזרת אחרי יום, ואז אחרי 3 ו-7 ימים. שלוש הצלחות = נלמדה
+// db.srs[id] = { due, step, t: יום התשובה האחרונה }: חידה שלא נפתרה מיד חוזרת אחרי יום, ואז אחרי 3 ו-7 ימים. שלוש הצלחות = נלמדה
 (function (global) {
   'use strict';
   const GAPS = [1, 3, 7];
@@ -21,16 +21,16 @@
   function plan(db, o, d) {
     if (!db.day || db.day.d !== d) db.day = { d, ids: [], done: {} };
     const day = db.day;
-    day.ids = day.ids.filter((id) => db.puzzles[id]);
+    day.ids = day.ids.filter((id) => db.puzzles[id] || day.done[id]); // חידה שנפתרה היום במכשיר אחר לא תמיד קיימת כאן
     if (complete(day)) return day;
     // הסדר: קודם חידות חדשות, אחר כך כאלה שעוד לא נפתרו, ורק כשהכול נפתר חוזרות חידות פתורות
     const solved = o.solved || ((p) => !!(db.res[p.id] && db.res[p.id].solved)), all = o.mistakes.concat(o.brilliants).every(solved);
     const due = (p) => db.srs[p.id] && db.srs[p.id].due <= d && (all || !solved(p)), fresh = (p) => !db.srs[p.id] && !solved(p), rank = (p) => (solved(p) ? 2 : fresh(p) ? 0 : 1);
     const ready = (list) => list.filter(fresh).concat(list.filter(due).sort((a, b) => db.srs[a.id].due - db.srs[b.id].due)).filter((p) => !day.ids.includes(p.id));
-    const has = (list) => list.filter((p) => day.ids.includes(p.id)).length;
+    const has = (list, b) => list.filter((p) => day.ids.includes(p.id)).length + day.ids.filter((id) => !db.puzzles[id] && id.endsWith('b') === b).length;
     const A = ready(o.mistakes), B = ready(o.brilliants), size = o.m + o.b;
     // אותה עמדה יכולה להיות גם טעות וגם בריליאנט; ביום אחד מספיקה פעם אחת
-    const add = (list, n) => { while (n > 0 && list.length) { const p = list.shift(); if (p.fen && day.ids.some((id) => db.puzzles[id].fen === p.fen)) continue; day.ids.push(p.id); n--; } };
+    const add = (list, n) => { while (n > 0 && list.length) { const p = list.shift(); if (p.fen && day.ids.some((id) => db.puzzles[id] && db.puzzles[id].fen === p.fen)) continue; day.ids.push(p.id); n--; } };
     // אימון שכבר נקבע להיום: מחליפים חידה שעוד לא עשו בחידה שקודמת לה בסדר, למשל כשנמצאו חדשות אחרי שהיום התחיל
     if (!all) for (const id of day.ids.filter((x) => !day.done[x] && rank(db.puzzles[x])).sort((a, b) => rank(db.puzzles[b]) - rank(db.puzzles[a]))) {
       const r = rank(db.puzzles[id]), list = [db.puzzles[id].type === 'brilliant' ? B : A, r === 2 ? A : []].find((l) => l.length && rank(l[0]) < r), n = day.ids.length;
@@ -38,7 +38,7 @@
       add(list, 1);
       if (day.ids.length > n) { const x = day.ids.pop(); if (rank(db.puzzles[x]) < r) day.ids[day.ids.indexOf(id)] = x; }
     }
-    add(A, o.m - has(o.mistakes)); add(B, o.b - has(o.brilliants));
+    add(A, o.m - has(o.mistakes, false)); add(B, o.b - has(o.brilliants, true));
     if (o.fill) { add(A, size - day.ids.length); add(B, size - day.ids.length); }
     return day;
   }
@@ -48,9 +48,9 @@
   // התשובה הראשונה לחידה. clean = נכון, בניסיון הראשון ובלי רמז. מחזיר true אם האימון היומי הסתיים עכשיו
   function answer(db, id, clean, d) {
     const s = db.srs[id];
-    if (!clean) db.srs[id] = { due: d + GAPS[0], step: 0 };
+    if (!clean) db.srs[id] = { due: d + GAPS[0], step: 0, t: d };
     else if (s && s.due <= d) {
-      if (s.step + 1 >= GAPS.length) { delete db.srs[id]; db.learned++; } else db.srs[id] = { due: d + GAPS[s.step + 1], step: s.step + 1 };
+      if (s.step + 1 >= GAPS.length) { delete db.srs[id]; db.learned++; if (db.res[id]) db.res[id].lt = d; } else db.srs[id] = { due: d + GAPS[s.step + 1], step: s.step + 1, t: d };
     }
     const day = db.day;
     if (!day || day.d !== d || !day.ids.includes(id) || day.done[id]) return false;

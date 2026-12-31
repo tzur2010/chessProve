@@ -22,6 +22,14 @@ service cloud.firestore {
       allow create, update: if own(uid) && request.resource.data.keys().hasOnly(['chess', 'email'])
         && (!('email' in request.resource.data) || request.resource.data.email == request.auth.token.email)
         && request.resource.data.chess.matches('^[A-Za-z0-9_-]{2,30}$');
+      // ההתקדמות של השחקן (js/sync.js): מסמך אחד, רק לבעל החשבון. גם מנהל לא רואה אותה
+      match /progress/{id} {
+        allow read, delete: if own(uid);
+        allow create, update: if own(uid) && id == 'main' && exists(/databases/$(db)/documents/users/$(uid))
+          && request.resource.data.keys().hasOnly(['chess', 'data'])
+          && request.resource.data.chess is string && request.resource.data.chess.size() <= 30
+          && request.resource.data.data is string && request.resource.data.data.size() <= 900000;
+      }
       match /usage/{day} {
         allow read: if own(uid);
         allow delete: if own(uid) && (day != today() || !exists(/databases/$(db)/documents/users/$(uid)));

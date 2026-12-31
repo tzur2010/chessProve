@@ -33,6 +33,20 @@
     if (fields) o.body = JSON.stringify({ fields });
     try { return (await call(`https://firestore.googleapis.com/v1/projects/${C.projectId}/databases/(default)/documents/${path}`, o)).fields || {}; } catch (e) { if (e.status === 404) return null; throw e; }
   }
+  // ההתקדמות (sync.js): מסמך אחד לחשבון. time = גרסת המסמך; שמירה נדחית אם מכשיר אחר שמר בינתיים
+  const progress = {
+    async get() {
+      try {
+        const j = await call(`https://firestore.googleapis.com/v1/projects/${C.projectId}/databases/(default)/documents/users/${me.uid}/progress/main`, { headers: { Authorization: 'Bearer ' + await token() } }), f = j.fields || {};
+        return { chess: f.chess ? f.chess.stringValue : '', data: f.data ? f.data.stringValue : '', time: j.updateTime };
+      } catch (e) { if (e.status === 404) return null; throw e; }
+    },
+    async put(chess, data, time) {
+      const body = JSON.stringify({ fields: { chess: { stringValue: chess }, data: { stringValue: data } } });
+      await call(`https://firestore.googleapis.com/v1/projects/${C.projectId}/databases/(default)/documents/users/${me.uid}/progress/main?${time ? 'currentDocument.updateTime=' + encodeURIComponent(time) : 'currentDocument.exists=false'}`,
+        { method: 'PATCH', headers: { Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/json' }, body, keepalive: body.length < 60000 }); // keepalive: גם אם העמוד נסגר עכשיו
+    },
+  };
   const arr = (a) => ({ arrayValue: { values: a.map((s) => ({ stringValue: s })) } });
   const unarr = (f) => ((f && f.arrayValue.values) || []).map((v) => v.stringValue);
 
@@ -130,7 +144,7 @@
       const old = me.chess, u = usage();
       await doc('users/' + me.uid, 'DELETE');
       // חוקי השרת מרשים למחוק את המכסה של היום רק אחרי שהפרופיל נמחק. אם המחיקה נכשלה, מחזירים הכול
-      try { await clearUsage(); await auth('delete', { idToken: id }); } catch (e) {
+      try { await doc(`users/${me.uid}/progress/main`, 'DELETE').catch((e) => { if (e.status !== 403) throw e; }); await clearUsage(); await auth('delete', { idToken: id }); } catch (e) {
         if (old) await setChess(old).catch(() => {});
         if (u.m.length + u.b.length) await doc(`users/${me.uid}/usage/${u.day}`, 'PATCH', { m: arr(u.m), b: arr(u.b) }).catch(() => {});
         throw e;
@@ -162,5 +176,5 @@
   }
   const checkout = () => { if (!C.checkoutUrl || !me) return ''; const u = new URL(C.checkoutUrl); u.searchParams.set('client_reference_id', me.uid); return u.href; };
 
-  global.Account = { get me() { return me; }, live, test, free, LIMIT, signUp, signIn, reset, signOut, remove, contact, admin, setChess, refresh, premium, left, can, use, checkout };
+  global.Account = { get me() { return me; }, live, test, free, LIMIT, signUp, signIn, reset, signOut, remove, contact, admin, progress, setChess, refresh, premium, left, can, use, checkout };
 })(window);

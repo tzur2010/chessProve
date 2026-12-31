@@ -51,13 +51,16 @@
     return [...best.values()];
   }
   let db;
+  // שמירה בחשבון (sync.js). changed: הגיעו נתונים ממכשיר אחר
+  const cloud = Sync.start({ db: () => db, user: () => prefs.user, posOf: (id) => (db.puzzles[id] ? posKey(db.puzzles[id]) : ''), save: () => save(), changed: () => { if (['home', 'progress', 'opening', 'account'].includes(view)) render(); } });
   function loadDb() {
     db = Object.assign({ puzzles: {}, done: {}, res: {}, fav: {}, played: {}, kpi: { sessions: [], first: [] } }, prefs.user ? read('u:' + prefs.user.toLowerCase(), {}) : {});
     if (db.open) db.open.items = db.open.items.filter(Openings.isMistake); // רשימה שנשמרה לפני שהוצאנו אי-דיוקים
-    Training.init(db, Training.today());
+    Training.init(db, Training.today()); Sync.init(db);
   }
   function save() {
     if (!prefs.user) return;
+    cloud.touch();
     const key = K + 'u:' + prefs.user.toLowerCase();
     for (let i = 0; i < 6; i++) {
       try { localStorage.setItem(key, JSON.stringify(db)); return; } catch (e) {
@@ -172,7 +175,7 @@
         if (x.type === 'played') { db.played[x.item.id] = x.item; } else {
           db.puzzles[x.puzzle.id] = x.puzzle; me.found++;
           if (x.puzzle.type === 'brilliant') me.brill++;
-          if (me.auto && view === 'wait' && pool(x.puzzle.type).some((p) => p.id === x.puzzle.id)) { me.auto = false; db.kpi.first.push(Math.round(performance.now() - t0)); save(); openMode(x.puzzle.type, x.puzzle.id); return; }
+          if (me.auto && view === 'wait' && !doneIn(x.puzzle.type, x.puzzle) && pool(x.puzzle.type).some((p) => p.id === x.puzzle.id)) { me.auto = false; db.kpi.first.push(Math.round(performance.now() - t0)); save(); openMode(x.puzzle.type, x.puzzle.id); return; }
         }
         progress();
       },
@@ -211,7 +214,7 @@
       const t = Openings.tree(games, user), half = Math.floor((navigator.hardwareConcurrency || 2) / 2);
       const items = await Openings.find(t, Math.max(1, Math.min(scan && !scan.over ? 1 : 3, half)), { alive, progress(f) { me.f = f; const e = $('#opf'); if (e && alive()) e.style.transform = `scaleX(${f})`; } });
       if (!alive()) return;
-      const ok = (db.open && db.open.ok) || {}; // מהלך שכבר נלמד נשאר מסומן גם אם ירד מהרשימה וחזר
+      const ok = db.opOk; // מהלך שכבר נלמד נשאר מסומן גם אם ירד מהרשימה וחזר
       db.open = { t: Date.now(), k, games: t.games, habits: Openings.habits(t), items, ok }; opRun = null; save();
       if (S && S.mode === 'opening') return; // באמצע תרגול: הרשימה החדשה תופיע בחזרה ללשונית
     } catch (e) { if (!alive()) return; me.err = T.err[e.code] ? e.code : 'offline'; }
@@ -334,7 +337,7 @@
     account: () => { const a = Account.me, prem = Account.premium(); return `<h1>${T.account}</h1><p class="lead"><bdi>${esc(a.email)}</bdi></p>
       ${Account.free ? '' : `<div class="plan"><p><b>${prem ? T.premiumPlan : T.freePlan}</b> ${prem ? T.until(dateOf(a.until / 1000)) : T.freeLine}</p>${prem ? '' : nav('premium', T.premiumPlan)}</div>`}
       <form novalidate>${field('u', T.user, 'text', 'off')}${err()}<button class="btn">${T.save}</button></form>
-      <div><span class="lbl">${T.tcNote}</span>${tcChips()}<p class="hintp">${T.buNote}</p></div>
+      <div><span class="lbl">${T.tcNote}</span>${tcChips()}<p class="hintp">${T.buNote}</p></div>${cloud.ok ? `<p class="hintp">✓ ${T.synced}</p>` : ''}
       <div class="acts"><button class="btn" data-a="signout">${T.signout}</button><button class="btn" data-a="del">${T.del}</button></div>`; },
     premium: () => {
       const prem = Account.premium(), url = Account.checkout(), today = limited && pool(limited).some((p) => Account.can(p.type, p.id));
@@ -834,6 +837,7 @@
   function enterApp() {
     prefs.user = Account.me.chess; savePrefs(); Analysis.stopScan(); scan = measuring = opRun = null; loadDb();
     if (!prefs.user) return go('account');
+    cloud.run();
     if (Object.keys(db.puzzles).length) { goHome(); return checkNew(); }
     view = 'wait'; startScan();
   }
@@ -865,6 +869,8 @@
     } catch (e) { if (view === at) say(T.err[e.code] ? e.code : 'net'); }
     btn.disabled = false;
   }
+  // לפני יציאה מנסים לשמור מה שעוד לא נשמר, אבל לא מחכים יותר מ-3 שניות
+  async function leave() { await Promise.race([cloud.run(), new Promise((r) => setTimeout(r, 3000))]); signOut(); }
   function signOut() { Analysis.stopScan(); scan = measuring = opRun = null; Account.signOut(); prefs.user = ''; savePrefs(); loadDb(); goHome(); }
   async function delAccount() {
     const x = $('[data-a=del]');
@@ -878,10 +884,10 @@
     opscan: () => { opRun = null; trainer(true); },
     evalbar: () => { prefs.evalBar = !prefs.evalBar; savePrefs(); paintBar(); }, next: nextPuzzle, hint, reveal, proof, good, why, free, undo: undoFree, best: showBest, explore, xbest: xBest, line: () => demo(S.v), lang: switchLang, stop: stopScan,
     retry: () => solveState(false), replay: () => playFrom(0), back: () => manual(-1), fwd: () => manual(1),
-    fav: () => { const id = S.p.id; if (db.fav[id]) delete db.fav[id]; else db.fav[id] = 1; save(); paintFav(); },
+    fav: () => { const id = S.p.id; if (db.fav[id]) delete db.fav[id]; else db.fav[id] = 1; db.favT[id] = Date.now(); save(); paintFav(); },
     pen: togglePen,
     sound: () => { prefs.sound = !prefs.sound; savePrefs(); paintSound(); },
-    signout: signOut, del: delAccount, again: () => { const m = limited, p = pool(m).find(free1); if (p) openMode(m, p.id); },
+    signout: leave, del: delAccount, again: () => { const m = limited, p = pool(m).find(free1); if (p) openMode(m, p.id); },
     bullet: toggleBullet, progress: () => go('progress'),
     rescan: () => { view = 'home'; startScan(); },
   };
@@ -923,10 +929,10 @@
   // ברקע: מעדכנים מהשרת פרימיום, מכסה ושם משתמש
   function sync() {
     if (!Account.me) return;
-    Account.refresh().then(() => { if (Account.me && Account.me.chess !== prefs.user) enterApp(); else if (view === 'home' || view === 'premium') render(); }, (e) => { if (e.code === 'gone') { signOut(); go('signin'); note = T.err.gone; render(); } });
+    Account.refresh().then(() => { if (Account.me && Account.me.chess !== prefs.user) enterApp(); else { cloud.run(); if (view === 'home' || view === 'premium') render(); } }, (e) => { if (e.code === 'gone') { signOut(); go('signin'); note = T.err.gone; render(); } });
   }
   sync(); checkNew();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { sync(); if (view === 'home') render(); checkNew(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { sync(); if (view === 'home') render(); checkNew(); } else cloud.flush(); });
   window.App = { get S() { return S; }, get db() { return db; }, get scan() { return scan; }, openMode, buildLine };
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 })();
