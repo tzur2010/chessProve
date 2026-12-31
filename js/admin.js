@@ -9,7 +9,7 @@
 
   function login(msg) {
     data = null;
-    el.innerHTML = `<div><h1>אתר הניהול</h1><p class="lead">כאן רואים את הכניסות ואת חוות הדעת של chessProve. היכנס עם החשבון שלך באתר.</p></div><form novalidate>
+    el.innerHTML = `<div><h1>אתר הניהול</h1><p class="lead">כאן רואים את הכניסות ואת חוות הדעת של ChessRetry. היכנס עם החשבון שלך באתר.</p></div><form novalidate>
       <div><label for="em">מייל</label><input class="field" id="em" type="email" dir="ltr" autocomplete="email" autocapitalize="off"></div>
       <div><label for="pw">סיסמה</label><input class="field" id="pw" type="password" dir="ltr" autocomplete="current-password"></div>
       <p class="err" role="alert">${msg || ''}</p><button class="btn main">היכנס</button></form>`;

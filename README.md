@@ -1,4 +1,6 @@
-# chessProve
+# ChessRetry
+
+שם קודם: chessProve (הוחלף ב-31.12.2026). שמות פנימיים שנשארו בכוונה: פרויקט Firebase, מפתחות השמירה בדפדפן, המאגר ב-GitHub ופרויקט Vercel.
 
 אפליקציית ווב (PWA) בעברית שהופכת טעויות מהמשחקים הציבוריים שלך ב-Chess.com לחידות, כולל "מצא את הבריליאנט". פרויקט עצמאי, לא קשור ל-Chess.com ולא באישורה.
 הניתוח רץ בדפדפן וההתקדמות נשמרת במכשיר. בשרת נשמרים רק החשבון והמכסה היומית. מה שנשמר מתואר ב-`js/legal.js`, וחייבים לעדכן אותו בכל שינוי.
@@ -67,7 +69,7 @@
 `admin.html`: כניסות וחוות דעת. רק החשבון שה-UID שלו רשום ב-`firestore.rules` (`admin`) יכול לקרוא ולמחוק חוות דעת.
 
 ## עדכון גרסה
-האתר עצמו: https://chessprove-puzzles.vercel.app (Vercel, פרויקט `chessprove-puzzles`). אחרי `git push` צריך פריסה חדשה שם: היא מורידה את `main` מכאן. הכתובת הישנה ב-github.io רק מעבירה לחדשה.
+האתר עצמו: https://chessretry.vercel.app , והכתובת הישנה https://chessprove-puzzles.vercel.app (Vercel, פרויקט `chessprove-puzzles`). אחרי `git push` צריך פריסה חדשה שם: היא מורידה את `main` מכאן. הכתובת הישנה ב-github.io רק מעבירה לחדשה.
 
 להעלות את `CACHE` ב-`sw.js` ואת `?v=` ב-`index.html`.
 

@@ -3,7 +3,7 @@
 (function (global) {
   'use strict';
   const en = {
-    dir: 'ltr', locale: 'en-US', title: 'chessProve: your chess mistakes, turned into puzzles',
+    dir: 'ltr', locale: 'en-US', title: 'ChessRetry: your chess mistakes, turned into puzzles',
     nav: 'Main navigation', home: 'Home', mistakes: 'Mistakes', brilliants: 'Brilliants', favs: 'Favorites',
     other: ['עברית', 'עב', 'he'], draw: 'Draw arrows', drawTip: 'Drag to draw an arrow, tap to circle. Repeat to erase.', soundOff: 'Mute sounds', soundOn: 'Turn sounds on',
     tc: { rapid: 'Rapid', blitz: 'Blitz', bullet: 'Bullet', daily: 'Daily' }, res: { win: 'won', loss: 'lost', draw: 'drew' },
@@ -34,7 +34,7 @@
     scanning: (a, b) => `Analyzing games: ${a} of ${b}`, fetching: 'Getting your games from Chess.com', stop: 'Stop',
     waitTitle: 'Looking for your first mistake',
     h1: 'Your mistakes are your next puzzles',
-    lead: "chessProve goes through your Chess.com games, finds where you went wrong and which brilliant moves you missed, and gives you a second chance. We never need your Chess.com password.",
+    lead: "ChessRetry goes through your Chess.com games, finds where you went wrong and which brilliant moves you missed, and gives you a second chance. We never need your Chess.com password.",
     leadUser: 'These puzzles come from your own games.',
     user: 'Chess.com username', tcLabel: 'Time control', period: 'Period', count: 'Number of games', from: 'From', to: 'To',
     ranges: { 7: 'Last week', 30: 'Last month', 90: 'Last 3 months', 365: 'Last year', custom: 'Choose dates' }, submit: 'Analyze my games',
@@ -60,7 +60,7 @@
     statSolved: 'puzzles solved', statFirst: 'on the first try', statGames: 'games analyzed',
     playedBr: 'Brilliant moves you actually played', vs: 'vs', moveNo: (n) => `move ${n}`,
     rescan: 'Find new games', edit: 'Change user or filters', legend: 'What each symbol means',
-    foot: (a) => `Analysis runs on your own device with ${a} (GPLv3). chessProve is an independent project. It is not made, sponsored or endorsed by Chess.com.`,
+    foot: (a) => `Analysis runs on your own device with ${a} (GPLv3). ChessRetry is an independent project. It is not made, sponsored or endorsed by Chess.com.`,
     back: 'Back', fav: 'Save to favorites', evalAria: (e) => `Evaluation from your side: ${e}`,
     left: (c) => `${c} on the clock`, color: { w: 'White', b: 'Black' },
     askBr: (c) => `In the game you had a brilliant sacrifice here, but played something else. Your move, ${c}.`, askBrT: 'Find the brilliant',
@@ -94,7 +94,7 @@
 
   const moves = (n) => (n === 1 ? 'במהלך אחד' : `ב-${n} מהלכים`);
   const he = {
-    dir: 'rtl', locale: 'he-IL', title: 'chessProve: הטעויות שלך בשחמט הופכות לחידות',
+    dir: 'rtl', locale: 'he-IL', title: 'ChessRetry: הטעויות שלך בשחמט הופכות לחידות',
     nav: 'ניווט ראשי', home: 'בית', mistakes: 'טעויות', brilliants: 'בריליאנטים', favs: 'מועדפים',
     other: ['English', 'EN', 'en'], draw: 'סימון חצים', drawTip: 'גרור כדי לסמן חץ, לחץ כדי להקיף. שוב = מחיקה.', soundOff: 'השתק צלילים', soundOn: 'הפעל צלילים',
     tc: { rapid: 'רפיד', blitz: 'בליץ', bullet: 'בולט', daily: 'יומי' }, res: { win: 'ניצחון', loss: 'הפסד', draw: 'תיקו' },
@@ -125,7 +125,7 @@
     scanning: (a, b) => `מנתח משחקים: ${a} מתוך ${b}`, fetching: 'טוען את המשחקים שלך מ-Chess.com', stop: 'עצור',
     waitTitle: 'מחפש את הטעות הראשונה שלך',
     h1: 'הטעויות שלך הן החידות הבאות שלך',
-    lead: 'chessProve עובר על המשחקים שלך ב-Chess.com, מוצא איפה טעית ואילו בריליאנטים פספסת, ונותן לך הזדמנות שנייה. לא צריך את הסיסמה שלך ל-Chess.com.',
+    lead: 'ChessRetry עובר על המשחקים שלך ב-Chess.com, מוצא איפה טעית ואילו בריליאנטים פספסת, ונותן לך הזדמנות שנייה. לא צריך את הסיסמה שלך ל-Chess.com.',
     leadUser: 'כל החידות כאן מהמשחקים שלך.',
     user: 'שם משתמש ב-Chess.com', tcLabel: 'קצב משחק', period: 'תקופה', count: 'מספר משחקים', from: 'מתאריך', to: 'עד תאריך',
     ranges: { 7: 'השבוע האחרון', 30: 'החודש האחרון', 90: '3 החודשים האחרונים', 365: 'השנה האחרונה', custom: 'בחירת תאריכים' }, submit: 'נתח את המשחקים שלי',
@@ -151,7 +151,7 @@
     statSolved: 'חידות שפתרת', statFirst: 'בניסיון הראשון', statGames: 'משחקים שנותחו',
     playedBr: 'בריליאנטים ששיחקת באמת', vs: 'נגד', moveNo: (n) => `מהלך ${n}`,
     rescan: 'חפש משחקים חדשים', edit: 'שנה משתמש או סינון', legend: 'מה אומר כל סימן',
-    foot: (a) => `הניתוח מתבצע במכשיר שלך באמצעות ${a} (רישיון GPLv3). chessProve הוא פרויקט עצמאי, שלא נוצר על ידי Chess.com, לא בחסותה ולא באישורה.`,
+    foot: (a) => `הניתוח מתבצע במכשיר שלך באמצעות ${a} (רישיון GPLv3). ChessRetry הוא פרויקט עצמאי, שלא נוצר על ידי Chess.com, לא בחסותה ולא באישורה.`,
     back: 'חזרה', fav: 'שמור במועדפים', evalAria: (e) => `הערכת העמדה מהצד שלך: ${e}`,
     left: (c) => `נשארו ${c} בשעון`, color: { w: 'לבן', b: 'שחור' },
     askBr: (c) => `במשחק הייתה לך כאן הקרבה מבריקה, אבל שיחקת משהו אחר. תורך, אתה ${c}.`, askBrT: 'מצא את הבריליאנט',
@@ -192,11 +192,11 @@
     testMode: "Test mode: accounts exist only in this browser, and the password isn't checked.", working: "One moment",
     freePlan: "Free plan", premiumPlan: "Premium", freeLine: "2 mistakes and 1 brilliant a day.", until: (d) => `Active until ${d}.`,
     leftToday: (n) => (n ? `${n} left today` : "Done for today"), moreGames: "Analyze more games", save: "Save", saved: "Saved.", del: "Delete account", delSure: "Delete for good?", tcNote: "Which games should we analyze?", buNote: "Bullet means games of less than 3 minutes. Mistakes there often come from the clock.",
-    pTitle: "chessProve Premium", limT: "That's it for today", limP: (br) => `The free plan includes ${br ? "1 brilliant" : "2 mistakes"} a day. Come back tomorrow, or go on now with Premium.`,
+    pTitle: "ChessRetry Premium", limT: "That's it for today", limP: (br) => `The free plan includes ${br ? "1 brilliant" : "2 mistakes"} a day. Come back tomorrow, or go on now with Premium.`,
     perMonth: "a month",
     perks: ["Unlimited mistakes from your games", "Unlimited brilliants to find", "50 games per analysis instead of 20", "Go back to any puzzle, any time"], buy: "Get Premium", soon: "Payment opens soon", soonP: "Premium can't be bought yet.", again: "Go over today's puzzles", homeBtn: "Back to home", have: "You have Premium. Enjoy!",
   });
-  Object.assign(en, { fbBtn: 'Tell us what you think', cStars: 'How do you like chessProve?', starN: (n) => `${n} out of 5`, cLead: 'What do you like, and what should we improve? You can also report a problem or ask about your information. Only we can read it.', cMsg: 'Your message', cMail: 'Email for a reply (optional)', cSend: 'Send', cSent: 'Sent. Thank you!' });
+  Object.assign(en, { fbBtn: 'Tell us what you think', cStars: 'How do you like ChessRetry?', starN: (n) => `${n} out of 5`, cLead: 'What do you like, and what should we improve? You can also report a problem or ask about your information. Only we can read it.', cMsg: 'Your message', cMail: 'Email for a reply (optional)', cSend: 'Send', cSent: 'Sent. Thank you!' });
   Object.assign(en.err, { msg: 'Choose a rating or write a message first.', agree: "Tick the box to create an account.", exists: "There is already an account with this email. Sign in instead.", login: "Wrong email or password.", email: "Enter a valid email address.", pass: "Use a password with at least 8 characters.", tries: "Too many attempts. Wait a few minutes and try again.", net: "Something went wrong with the connection. Try again.", closed: "Sign-up isn't open yet.", relogin: "For your security, sign out, sign in again, and then delete the account.", gone: "Please sign in again." });
   Object.assign(he, {
     account: "חשבון", signup: "צור חשבון", signin: "התחבר", signout: "התנתק",
@@ -207,7 +207,7 @@
     testMode: "מצב בדיקה: החשבונות קיימים רק בדפדפן הזה, והסיסמה לא נבדקת.", working: "רק רגע",
     freePlan: "תוכנית חינמית", premiumPlan: "פרימיום", freeLine: "2 טעויות ובריליאנט אחד ביום.", until: (d) => `פעיל עד ${d}.`,
     leftToday: (n) => (!n ? "סיימת להיום" : n === 1 ? "נשארה עוד חידה אחת היום" : `נשארו ${n} להיום`), moreGames: "נתח עוד משחקים", save: "שמור", saved: "נשמר.", del: "מחק חשבון", delSure: "למחוק לתמיד?", tcNote: "אילו משחקים לנתח?", buNote: "בולט הוא משחק של פחות מ-3 דקות. הטעויות שם הן הרבה פעמים בגלל השעון.",
-    pTitle: "chessProve פרימיום", limT: "זהו להיום", limP: (br) => `התוכנית החינמית כוללת ${br ? "בריליאנט אחד" : "2 טעויות"} ביום. חזור מחר, או המשך עכשיו עם פרימיום.`,
+    pTitle: "ChessRetry פרימיום", limT: "זהו להיום", limP: (br) => `התוכנית החינמית כוללת ${br ? "בריליאנט אחד" : "2 טעויות"} ביום. חזור מחר, או המשך עכשיו עם פרימיום.`,
     perMonth: "לחודש",
     perks: ["טעויות מהמשחקים שלך בלי הגבלה", "בריליאנטים בלי הגבלה", "50 משחקים בכל ניתוח במקום 20", "חזרה לכל חידה, בכל זמן"], buy: "עבור לפרימיום", soon: "התשלום ייפתח בקרוב", soonP: "עדיין אי אפשר לקנות פרימיום.", again: "עבור שוב על החידות של היום", homeBtn: "חזור לדף הבית", have: "יש לך פרימיום. תיהנה!",
   });

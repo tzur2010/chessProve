@@ -7,7 +7,7 @@
   const get = (k) => { try { return localStorage.getItem(K + k); } catch (e) { return null; } };
   const put = (k, v) => { try { localStorage.setItem(K + k, v); } catch (e) { /* אין מקום */ } };
   if (new URLSearchParams(location.search).has('nocount')) put('nocount', '1');
-  const on = C.projectId && !get('nocount') && location.hostname === C.host;
+  const on = C.projectId && !get('nocount') && C.hosts.includes(location.hostname);
   const day = () => new Date().toISOString().slice(0, 10).replace(/-/g, '');
   function add(n) {
     if (!on) return;

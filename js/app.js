@@ -1,4 +1,4 @@
-// chessProve – מסכים, מצב ושמירה מקומית
+// ChessRetry – מסכים, מצב ושמירה מקומית
 (function () {
   'use strict';
   const { Chess, Board, Engine, Analysis, Brilliant, ChessCom, Sound, Account } = window;
@@ -109,7 +109,7 @@
     const link = (id, t, c) => `<button class="nl ${c || ''}" data-nav="${id}" ${cur === id ? 'aria-current="page"' : ''}>${t}</button>`;
     const [long, short, code] = T.other;
     const n = document.getElementById('nav'); n.setAttribute('aria-label', T.nav); n.classList.toggle('tabs', view !== 'play');
-    n.innerHTML = `<button class="logo" data-nav="home" aria-label="chessProve, ${T.home}">chess<b>Prove</b></button>
+    n.innerHTML = `<button class="logo" data-nav="home" aria-label="ChessRetry, ${T.home}">Chess<b>Retry</b></button>
       <div class="links">${link('home', T.home, 'wide')}${link('mistake', T.mistakes)}${link('brilliant', T.brilliants)}${link('fav', T.favs, 'wide')}${link('weak', T.weak, 'weak')}${link('opening', T.op, 'weak')}</div>
       <button class="nl lang" data-a="lang" lang="${code}" aria-label="${long}"><span class="long">${long}</span><span class="short">${short}</span></button>
       <button class="icon" data-nav="account" aria-label="${Account.me ? T.account : T.signin}" ${view === 'account' ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></button>`;
