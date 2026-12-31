@@ -73,6 +73,7 @@ h2{font-size:18px;font-weight:700;margin-bottom:8px}
 .more summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--dim)}.habits{padding-inline-start:18px;display:grid;gap:4px}
 
 /* חידה */
+.okd{font-style:normal;color:var(--best);font-weight:700}
 .play{height:calc(var(--vh) - var(--nav));display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);overflow:hidden;--b:min(calc(100vw - 38px),calc(var(--vh) - 382px))}
 .top{display:flex;align-items:center;gap:6px;padding:4px 8px;min-height:56px}
 .ctx{flex:1;min-width:0;line-height:1.3}

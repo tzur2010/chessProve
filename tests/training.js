@@ -14,11 +14,14 @@ window.TRAIN = () => {
   { const x = make(8, 0); t.plan(x, o(x, 4, 1, true), 100); ans(x, 'm0', false, 100); ans(x, 'm0', true, 100); T('solved stays away while mistakes are open', !t.plan(x, o(x, 4, 1, true), 101).ids.includes('m0'));
     x.day = { d: 101, ids: ['m0', 'm1'], done: { m1: 1 } }; const w = t.plan(x, o(x, 2, 0, false), 101).ids; T('solved is swapped out of a running day', w.length === 2 && !w.includes('m0') && w.includes('m1'));
     for (let i = 1; i < 8; i++) ans(x, 'm' + i, true, 101); T('solved comes back when all are solved', t.plan(x, o(x, 4, 1, true), 102).ids.join() === 'm0'); }
-  day = t.plan(db, o(db, 4, 1, true), 101); T('review comes first', day.ids[0] === 'm0' && day.ids.length === 5);
-  day.ids.forEach((id) => ans(db, id, true, 101)); T('streak 2', t.streak(db, 101) === 2 && t.streak(db, 102) === 2); T('streak lost after a missed day', t.streak(db, 103) === 0);
+  day = t.plan(db, o(db, 4, 1, true), 101); T('new day: new puzzles first', day.ids.join() === 'm4,m5,m6,m7,b1');
+  { const x = make(3, 0); ans(x, 'm0', false, 100); ans(x, 'm1', true, 100); T('new, then unsolved, never solved', t.plan(x, o(x, 4, 1, true), 101).ids.join() === 'm2,m0');
+    const y = make(1, 0); ans(y, 'm0', false, 100); t.plan(y, o(y, 1, 0, false), 101); y.puzzles.m9 = P('m9', 'mistake'); T('puzzle found later today replaces an old one', t.plan(y, o(y, 1, 0, false), 101).ids.join() === 'm9');
+    const z = make(1, 1); ans(z, 'm0', false, 100); ans(z, 'm0', true, 100); T('solved waits for unsolved brilliants too', t.plan(z, o(z, 4, 1, true), 101).ids.join() === 'b0'); }
+  day.ids.forEach((id) => ans(db, id, true, 101)); ans(db, 'm0', true, 101); T('streak 2', t.streak(db, 101) === 2 && t.streak(db, 102) === 2); T('streak lost after a missed day', t.streak(db, 103) === 0);
   T('next review in 3 days', db.srs.m0.due === 104); ans(db, 'm0', true, 102); T('early answer changes nothing', db.srs.m0.due === 104);
   ans(db, 'm0', true, 104); T('then 7', db.srs.m0.due === 111); ans(db, 'm0', true, 111); T('learned after three', !db.srs.m0 && db.learned === 1);
-  day = t.plan(db, o(db, 4, 1, true), 120); day.ids.forEach((id) => ans(db, id, true, 120)); T('streak restarts, best kept', t.streak(db, 120) === 1 && db.streak.best === 2);
+  db.puzzles.m20 = P('m20', 'mistake'); day = t.plan(db, o(db, 4, 1, true), 120); day.ids.forEach((id) => ans(db, id, true, 120)); T('streak restarts, best kept', t.streak(db, 120) === 1 && db.streak.best === 2);
   db = make(10, 3); day = t.plan(db, o(db, 2, 1, false), 100); T('free plan: 2 + 1', day.ids.join() === 'm0,m1,b0');
   db = make(10, 0); T('no brilliants: fill', t.plan(db, o(db, 4, 1, true), 100).ids.length === 5); T('nothing at all', t.plan(make(0, 0), o(make(0, 0), 4, 1, true), 100).ids.length === 0 && !t.complete({ ids: [], done: {} }));
   db = make(1, 0); t.plan(db, o(db, 4, 1, true), 100); db.puzzles.m9 = P('m9', 'mistake'); T('grows while scanning', t.plan(db, o(db, 4, 1, true), 100).ids.length === 2);

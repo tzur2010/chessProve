@@ -1,11 +1,12 @@
-// מאמן פתיחות אישי: בונה עץ מהמהלכים הראשונים של השחקן, ומחפש מהלכים שהוא חוזר עליהם ושהמנוע חושב שהם טעות.
+// מאמן פתיחות אישי: בונה עץ מהמהלכים הראשונים של השחקן, ומחפש מהלכים שהוא חוזר עליהם ושהמנוע חושב שהם טעות (לא אי-דיוק).
 // tree() הוא חישוב בלבד. find() משתמש במנוע. התוצאה נשמרת ב-db.open שב-app.js
 (function (global) {
   'use strict';
   const { Chess, Engine, Analysis, ChessCom, Classify } = global;
   const PLIES = 20;      // 10 מהלכים לכל צד, כמו "פתיחה" ב-training.js
-  const LOSS = 0.04;     // בערך מ"אי-דיוק" ומעלה. קצת פחות, כי המהלך חוזר על עצמו
+  const isMistake = (p) => ['mistake', 'blunder', 'miss'].includes(p.grade); // אי-דיוקים לא נכנסים לאימון
   const LOST = -300;     // עמדה שכבר אבודה היא לא בעיה של פתיחה
+  const NEAR = 0.07;     // סינון מהיר: מתחת לזה אין סיכוי שבדיקה עמוקה תמצא טעות
   const KEEP = 20, TRY = 250;
   const key = (fen) => fen.split(' ').slice(0, 4).join(' ');
 
@@ -48,7 +49,7 @@
     const at = (ply) => [...t.nodes.values()].filter((x) => x.ply === ply).sort((a, b) => b.n - a.n);
     return at(0).slice(0, 1).concat(at(1).slice(0, 2)).filter((x) => x.n >= 3).map(top);
   }
-  // מהלכים שחוזרים. מהלך שקרה רק פעמיים נחשב אם הוא טעות של ממש, או כשיש מעט משחקים (ראו need)
+  // מהלכים שחוזרים. פעמיים מספיקות
   function repeated(t) {
     const out = [];
     for (const x of t.nodes.values()) for (const m of Object.values(x.moves)) if (m.n >= 2) out.push({ x, m });
@@ -58,16 +59,15 @@
   // cb: { alive, progress(0..1) }. מחזיר טעויות שחוזרות, מהיקרה לזולה (כמה פעמים × כמה היא עולה)
   async function find(t, workers, cb) {
     const list = repeated(t), out = [], engines = []; let done = 0, next = 0, failed = 0;
-    const need = (m) => (m.n === 2 && t.games >= 40 ? 0.10 : LOSS);
-    const loss = (before, after, m) => Classify.byLoss({ before, after, rating: m.meta.myRating });
+    const judge = (before, after, m) => Classify.byLoss({ before, after, rating: m.meta.myRating });
     const check = async (eng, { x, m }) => {
       const a = await eng.go(x.fen, Analysis.FAST);
       if (a.best === m.uci || a.score < LOST) return;
       const b = await eng.go(m.after, Analysis.FAST);
-      if (loss(a.score, -b.score, m).loss < need(m) - 0.02) return;
-      const A = await eng.go(x.fen, { ...Analysis.DEEP, multipv: 2, fresh: true }), B = await eng.go(m.after, { ...Analysis.DEEP, fresh: true }), before = A.score, after = -B.score, r = loss(before, after, m);
-      if (A.best === m.uci || before < LOST || r.loss < need(m)) return;
-      out.push({ id: `o:${key(x.fen)}:${m.uci}`, type: 'mistake', open: true, kind: 'blunder', grade: ['excellent', 'good'].includes(r.grade) ? 'inaccuracy' : r.grade, cost: +(m.n * r.loss).toFixed(3), n: m.n, of: x.n, path: x.path, name: most(m.names),
+      if (judge(a.score, -b.score, m).loss < NEAR) return;
+      const A = await eng.go(x.fen, { ...Analysis.DEEP, multipv: 2, fresh: true }), B = await eng.go(m.after, { ...Analysis.DEEP, fresh: true }), before = A.score, after = -B.score, r = judge(before, after, m);
+      if (A.best === m.uci || before < LOST || !isMistake(r)) return;
+      out.push({ id: `o:${key(x.fen)}:${m.uci}`, type: 'mistake', open: true, kind: 'blunder', grade: r.grade, cost: +(m.n * r.loss).toFixed(3), n: m.n, of: x.n, path: x.path, name: most(m.names),
         fen: x.fen, ply: x.ply, prevFen: x.prevFen, prevUci: x.prevUci, played: { san: m.san, uci: m.uci }, best: A.best, before, after,
         lines: A.lines.map((l) => ({ uci: l.pv[0], score: l.score, pv: l.pv.slice(0, 8) })), refute: B.lines[0] ? B.lines[0].pv.slice(0, 8) : [], meta: m.meta });
     };
@@ -89,5 +89,5 @@
     const from = last ? Math.max(0, path.length - last) : 0;
     return (from ? '… ' : '') + path.slice(from).map((s, i) => { const p = from + i; return p % 2 ? (i ? s : `${(p + 1) / 2}... ${s}`) : `${p / 2 + 1}. ${s}`; }).join(' ');
   }
-  global.Openings = { tree, habits, repeated, find, text };
+  global.Openings = { tree, habits, repeated, find, text, isMistake };
 })(window);

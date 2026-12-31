@@ -42,7 +42,7 @@
   }
   // מכל עמדה נשארת חידה אחת: זו שנפתרה, אחרת זו שכבר ניסו, אחרת הראשונה שנמצאה
   function unique(list) {
-    const done = solvedPos(), best = new Map(), rank = (p) => { const r = db.res[p.id]; return !r ? 0 : r.solved ? 2 : 1; };
+    const done = solvedPos(), best = new Map();
     for (const p of list) {
       const k = posKey(p), was = best.get(k);
       if (done.has(k) && rank(p) < 2) continue;
@@ -53,6 +53,7 @@
   let db;
   function loadDb() {
     db = Object.assign({ puzzles: {}, done: {}, res: {}, fav: {}, played: {}, kpi: { sessions: [], first: [] } }, prefs.user ? read('u:' + prefs.user.toLowerCase(), {}) : {});
+    if (db.open) db.open.items = db.open.items.filter(Openings.isMistake); // רשימה שנשמרה לפני שהוצאנו אי-דיוקים
     Training.init(db, Training.today());
   }
   function save() {
@@ -131,13 +132,13 @@
   // ---------- סריקה ----------
   let focus = null; // סוג הטעות שמתרגלים עכשיו (motifs.js)
   let scan = null; // { total, done, found, brill, err, status }
+  const rank = (p) => { const r = db.res[p.id]; return !r ? 0 : r.solved ? 2 : 1; }; // 0 חדשה, 1 עוד לא נפתרה, 2 נפתרה
   function pool(mode) {
     if (mode === 'sample') return SAMPLES;
-    if (mode === 'daily') { const d = daily(); return d.ids.filter((id) => !d.done[id]).map((id) => db.puzzles[id]); }
+    if (mode === 'daily') { const d = daily(); return d.ids.filter((id) => !d.done[id]).map((id) => db.puzzles[id]).sort((a, b) => rank(a) - rank(b)); }
     if (mode === 'opening') return db.open ? db.open.items : [];
     if (mode === 'motif') return pool('mistake').filter((p) => Motifs.of(p) === focus);
     const mine = Object.values(db.puzzles).filter((p) => (mode === 'fav' ? db.fav[p.id] : p.type === mode && paceOk(p))), all = mode === 'fav' ? mine : unique(mine);
-    const rank = (p) => { const r = db.res[p.id]; return !r ? 0 : r.solved ? 2 : 1; };
     return all.sort((a, b) => rank(a) - rank(b) || b.meta.end - a.meta.end || a.ply - b.ply);
   }
   // האימון של היום. בתוכנית החינמית הגודל שווה למכסה: 2 טעויות ובריליאנט
@@ -210,7 +211,7 @@
       const t = Openings.tree(games, user), half = Math.floor((navigator.hardwareConcurrency || 2) / 2);
       const items = await Openings.find(t, Math.max(1, Math.min(scan && !scan.over ? 1 : 3, half)), { alive, progress(f) { me.f = f; const e = $('#opf'); if (e && alive()) e.style.transform = `scaleX(${f})`; } });
       if (!alive()) return;
-      const ok = {}; items.forEach((p) => { if (db.open && db.open.ok[p.id]) ok[p.id] = 1; });
+      const ok = (db.open && db.open.ok) || {}; // מהלך שכבר נלמד נשאר מסומן גם אם ירד מהרשימה וחזר
       db.open = { t: Date.now(), k, games: t.games, habits: Openings.habits(t), items, ok }; opRun = null; save();
       if (S && S.mode === 'opening') return; // באמצע תרגול: הרשימה החדשה תופיע בחזרה ללשונית
     } catch (e) { if (!alive()) return; me.err = T.err[e.code] ? e.code : 'offline'; }
@@ -441,7 +442,7 @@
     paintSound(); paintPen(); paintBar();
     if (S.mode === 'sample') { $('#ctx').innerHTML = `<b>${T.sampleCtx}</b><span>${T.samplePlace}</span>`; return; }
     if (p.open) { $('#ctx').innerHTML = `<b>${p.name ? `<bdi>${esc(p.name)}</bdi>` : T.op}</b><span class="path"><bdi>${esc(Openings.text(p.path, 4)) || T.opStart}</bdi></span>`; return; }
-    $('#ctx').innerHTML = `<b class="who">${T.vs} <bdi class="opp">${esc(m.opp)}</bdi> <bdi class="num rt">(${m.oppRating})</bdi> <i class="res-${m.result}">${T.res[m.result]}</i></b><span>${control(m)} · ${dateOf(m.end)} · ${T.moveNo(Math.floor(p.ply / 2) + 1)}${p.clock ? ` · ${T.left(`<bdi>${esc(p.clock.replace(/^0:/, ''))}</bdi>`)}` : ''}</span>`;
+    $('#ctx').innerHTML = `<b class="who">${T.vs} <bdi class="opp">${esc(m.opp)}</bdi> <bdi class="num rt">(${m.oppRating})</bdi> <i class="res-${m.result}">${T.res[m.result]}</i></b><span>${control(m)} · ${dateOf(m.end)}${rank(p) === 2 ? ` · <i class="okd">✓ ${T.solvedTag}</i>` : ` · ${T.moveNo(Math.floor(p.ply / 2) + 1)}`}${rank(p) !== 2 && p.clock ? ` · ${T.left(`<bdi>${esc(p.clock.replace(/^0:/, ''))}</bdi>`)}` : ''}</span>`;
     paintFav();
   }
   function paintSound() { const e = $('#snd'); if (e) { e.textContent = prefs.sound ? '🔊' : '🔇'; e.setAttribute('aria-label', prefs.sound ? T.soundOff : T.soundOn); } }
@@ -490,10 +491,10 @@
 
   function record(grade, ok) {
     if (guest(S.p)) return;
-    if (S.p.open) { if (ok && !S.hints && !S.graded) { db.open.ok[S.p.id] = 1; save(); } S.graded = true; return; }
+    if (S.p.open) { if (ok) { db.open.ok[S.p.id] = 1; save(); } S.graded = true; return; }
     const id = S.p.id, was = db.res[id];
     const r = db.res[id] = was || { grade, firstTry: ok && !S.hints, hints: S.hints, solved: false };
-    if (ok && !r.solved) { r.solved = true; r.at = Date.now(); markSession().solved++; }
+    if (ok && !r.solved) { r.solved = true; r.at = Date.now(); markSession().solved++; } if (ok) paintCtx();
     if (!S.graded) { S.graded = true; if (Training.answer(db, id, ok && !S.hints, Training.today())) Stats.daily(); }
     save();
   }
