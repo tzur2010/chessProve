@@ -7,14 +7,18 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const mv = Analysis.mv;
 
-  // סימני הסיווג: הסימון המסורתי של ספרי השחמט (!!, !, !?, ?!, ?, ??), ולסיווגים שאין להם סימן כזה – ציורים שלנו.
-  // הצבעים והצורה בכוונה שונים מאלה של Chess.com
+  // סמלי הסיווג: ציורים, צבעים וצורה משלנו, בכוונה שונים מאלה של Chess.com. לא להחזיר !! או ?? בתוך סמל. השמות וההסברים ב-i18n.js
   const svg = (d) => `<svg viewBox="0 0 24 24" width="64%" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const ICON = {
-    brilliant: '!!', great: '!', tricky: '!?', inaccuracy: '?!', mistake: '?', blunder: '??',
+    brilliant: svg('<path d="M7 4h10l4 6-9 11L3 10z"/><path d="M3 10h18"/>'),       // יהלום
+    great: svg('<path d="M13 2 5 14h6l-1 8 9-13h-6z" fill="currentColor" stroke-width="1.5"/>'), // ברק
+    tricky: svg('<path d="M4 8h9a5 5 0 0 1 0 10H8M12 14l-4 4 4 4"/>'),             // חץ מתפתל
+    inaccuracy: svg('<path d="M3 14c3-6 6-6 9-2s6 4 9-2"/>'),                      // גל
+    mistake: svg('<path d="m5 9 7 7 7-7"/>'),                                      // חץ למטה
+    blunder: svg('<path d="m5 4 7 7 7-7M5 12l7 7 7-7"/>'),                        // שני חצים למטה
     best: svg('<path d="M3 18V7l5 4 4-7 4 7 5-4v11z" fill="currentColor"/>'),      // כתר
-    excellent: svg('<path d="m2 13 4 4 8-10M11 16l1 1 9-10"/>'),                   // וי כפול
-    good: svg('<path d="m5 13 5 5 9-12"/>'),                                       // וי
+    excellent: svg('<path d="m5 12 7-7 7 7M5 20l7-7 7 7"/>'),                      // שני חצים למעלה
+    good: svg('<path d="m5 16 7-7 7 7"/>'),                                        // חץ למעלה
     miss: svg('<circle cx="12" cy="12" r="8" stroke-dasharray="6 6.5"/>'),         // עיגול מקווקו
   };
   const mark = (g) => `<span class="mark ${g}">${ICON[g]}</span>`;
