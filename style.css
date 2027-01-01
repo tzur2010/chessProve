@@ -197,3 +197,6 @@ textarea.field{resize:vertical;padding-block:10px;line-height:1.5}
 .nav .icon[aria-current]{color:var(--accent)}[data-bg=light] .eval{box-shadow:0 0 0 1px var(--line)}
 .rkcard{display:grid;grid-template-columns:88px minmax(0,1fr);gap:16px;align-items:center;padding:16px;border-radius:12px;background:var(--panel)}.rk{width:100%;display:block}.rkcard h2{font-size:24px;line-height:1.2;margin:0 0 8px}.rkcard .hintp:first-child{margin:0}.rkcard .track{background:var(--btn)}
 .msg .up{display:flex;align-items:center;gap:10px;margin-bottom:8px;color:var(--ink);font-size:17px}.up .rk{width:40px;flex:none}
+/* ניסיון בלי הרשמה */
+.try{grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px}.try .btn{min-height:48px}.try .err,.try .hintp{grid-column:1/-1;margin:0}.try .err:empty{display:none}.agree2 a{color:inherit}
+@media(max-width:480px){.try{grid-template-columns:minmax(0,1fr)}}

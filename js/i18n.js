@@ -195,6 +195,9 @@
 
   Object.assign(en, {
     account: "Account", signup: "Create account", signin: "Sign in", signout: "Sign out",
+    tryBtn: "Find my mistakes", tryHint: (n) => `No sign-up: see ${n} mistakes from your own games right away.`, tryT: (n) => (n === 1 ? "1 mistake from your games" : `${n} mistakes from your games`), tryOther: "Try another player",
+    waitNext: "Looking for your next mistake", moreT: (a, n) => `You solved ${a} of ${n}`, moreBack: "Back to the ones I missed",
+    joinT: "Want more? Create a free account", joinL: ["All the mistakes from your games", "The brilliant moves you missed", "A map of your weaknesses and an opening trainer", "What you solved here is kept"],
     landCta: "Create a free account", haveAcc: "I already have an account", sampleBtn: "Try a sample puzzle", sampleCtx: "Sample puzzle", samplePlace: "From a famous opening trap", sampleNext: "Get puzzles from your own games",
     email: "Email", pass: "Password", passHint: "At least 8 characters", chessHint: "This is where your games come from. We never ask for your Chess.com password.",
     forgot: "Forgot your password?", sendReset: "Send reset link", resetSent: "If there is an account with that email, a reset link is on its way.", toSignin: "Already have an account? Sign in", toSignup: "New here? Create an account",
@@ -210,6 +213,9 @@
   Object.assign(en.err, { msg: 'Choose a rating or write a message first.', agree: "Tick the box to create an account.", exists: "There is already an account with this email. Sign in instead.", login: "Wrong email or password.", email: "Enter a valid email address.", pass: "Use a password with at least 8 characters.", tries: "Too many attempts. Wait a few minutes and try again.", net: "Something went wrong with the connection. Try again.", closed: "Sign-up isn't open yet.", relogin: "For your security, sign out, sign in again, and then delete the account.", gone: "Please sign in again." });
   Object.assign(he, {
     account: "חשבון", signup: "צור חשבון", signin: "התחבר", signout: "התנתק",
+    tryBtn: "מצא את הטעויות שלי", tryHint: (n) => `בלי הרשמה: רואים מיד ${n} טעויות מהמשחקים שלך.`, tryT: (n) => (n === 1 ? "טעות אחת מהמשחקים שלך" : `${n} טעויות מהמשחקים שלך`), tryOther: "שחקן אחר",
+    waitNext: "מחפש את הטעות הבאה שלך", moreT: (a, n) => `פתרת ${a} מתוך ${n}`, moreBack: "חזור למה שלא פתרתי",
+    joinT: "רוצה עוד? צור חשבון בחינם", joinL: ["כל הטעויות מהמשחקים שלך", "הבריליאנטים שפספסת", "מפת חולשות ואימון פתיחה", "מה שפתרת כאן נשמר"],
     landCta: "צור חשבון בחינם", haveAcc: "כבר יש לי חשבון", sampleBtn: "נסה חידה לדוגמה", sampleCtx: "חידה לדוגמה", samplePlace: "ממלכודת פתיחה מפורסמת", sampleNext: "קבל חידות מהמשחקים שלך",
     email: "מייל", pass: "סיסמה", passHint: "לפחות 8 תווים", chessHint: "משם נביא את המשחקים שלך. לעולם לא נבקש את הסיסמה שלך ל-Chess.com.",
     forgot: "שכחת סיסמה?", sendReset: "שלח קישור לאיפוס", resetSent: "אם יש חשבון עם המייל הזה, קישור לאיפוס בדרך אליך.", toSignin: "כבר יש לך חשבון? התחבר", toSignup: "אין לך חשבון? צור אחד",

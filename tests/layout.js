@@ -47,14 +47,23 @@ window.LAYOUT = async (only) => {
       await c('.nav [data-nav=opening]'); check(w(), 'opening'); if (!q('.om')) out.add(W + ' no opening list');
       else { await c('[data-mode=opening]', 400); check(w(), 'opening puzzle'); await c('[data-a=evalbar]'); await c('[data-a=reveal]', 500); await c('.line [data-step]', 200); check(w(), 'opening line'); await c('[data-a=evalbar]'); await c('.top [data-a=home]'); if (!q('.om')) out.add(W + ' back from opening'); }
       await c('.nav [data-nav=home]'); }
-    if (q('[data-go=signup]')) { await c('[data-go=signup]'); check(w(), 'signup'); await c('.nav [data-nav=home]'); await c('[data-mode=sample]', 400); } else await c('[data-mode=mistake]', 400);
+    if (q('[data-go=signin]')) { await c('[data-go=signin]'); await c('[data-go=signup]'); check(w(), 'signup'); await c('.nav [data-nav=home]'); await c('[data-mode=sample]', 400); } else await c('[data-mode=mistake]', 400);
     check(w(), 'puzzle');
     await c('[data-a=hint]'); check(w(), 'hint');
     await c('[data-a=reveal]', 300); check(w(), 'solution');
     await c('[data-a=proof]', 500); check(w(), 'proof');
     f.remove();
   };
+  const trial = async ([W, H], lang) => {
+    const f = document.createElement('iframe'); f.style.cssText = `width:${W}px;height:${H}px;border:0;position:fixed;left:0;top:0;opacity:.01`; document.body.append(f);
+    await new Promise((r) => { f.onload = r; f.src = 'index.html?t=' + Math.random(); }); await wait(150);
+    const w = f.contentWindow, d = w.document, c = async (s, ms) => { const e = d.querySelector(s); if (!e) { out.add(`${W} ${lang} trial: missing ${s}`); return; } e.click(); await wait(ms || 80); };
+    check(w, 'trial home'); await c('[data-a=trial]', 400); check(w, 'trial puzzle');
+    for (let i = 0; i < 2; i++) { await c('[data-a=reveal]', 300); await c('[data-a=next]', 300); } check(w, 'trial more'); if (!d.querySelector('.fin')) out.add(W + ' trial did not end');
+    await c('[data-go=signup]'); if (d.querySelector('#u').value !== 'erik') out.add('username not filled'); f.remove();
+  };
   try {
+    for (const lang of ['he', 'en']) { localStorage.clear(); localStorage.setItem('chessprove:prefs', JSON.stringify({ guest: 'erik', lang, sound: false })); localStorage.setItem('chessprove:g:erik', JSON.stringify({ ...db, res: {}, trial: ['x1', 'x3'], trialEnd: 1 })); await Promise.all((only || SIZES).map((s) => trial(s, lang))); }
     for (const signed of [false, true]) for (const lang of ['he', 'en']) {
       localStorage.clear(); localStorage.setItem('chessprove:prefs', JSON.stringify({ user: signed ? 'erik' : '', lang, sound: false }));
       if (signed) { localStorage.setItem('chessprove:session', JSON.stringify({ uid: 'u', email: 'someone.with.long.name@example.com', chess: 'erik', until: 0, refresh: 'x', usage: null })); localStorage.setItem('chessprove:u:erik', JSON.stringify(db)); }

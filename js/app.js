@@ -29,11 +29,15 @@
   const K = 'chessprove:';
   const read = (k, d) => { try { return JSON.parse(localStorage.getItem(K + k)) || d; } catch (e) { return d; } };
   const PACES = ['rapid', 'blitz', 'daily']; // בולט רק למי שבחר בו (prefs.bullet): שם הטעויות הן לרוב של שעון
-  const prefs = Object.assign({ user: '', classes: PACES, bullet: false, sound: true, evalBar: true, lang: '', board: '', pieces: '', bg: '' }, read('prefs', {}));
+  const prefs = Object.assign({ user: '', classes: PACES, bullet: false, sound: true, evalBar: true, lang: '', board: '', pieces: '', bg: '', guest: '' }, read('prefs', {}));
   prefs.classes = PACES.filter((k) => prefs.classes.includes(k)); // הגדרה ישנה יכולה להכיל בולט
   const paceOk = (p) => prefs.bullet || p.meta.tc !== 'bullet';
   if (!prefs.classes.length) prefs.classes = PACES;
-  prefs.user = Account.me ? Account.me.chess : ''; // שם המשתמש מגיע מהחשבון
+  prefs.user = Account.me ? Account.me.chess : prefs.guest; // שם המשתמש מגיע מהחשבון
+  // ניסיון בלי הרשמה: עד 5 טעויות של השחקן prefs.guest. הכול נשמר רק בדפדפן, תחת g: ולא u:, ועובר לחשבון בהרשמה (enterApp)
+  // db.trial = מזהי החידות, db.trialEnd = אין עוד מה לחפש
+  const TRIAL = 5, trying = () => !Account.me && !!prefs.user;
+  const dbKey = () => (Account.me ? 'u:' : 'g:') + prefs.user.toLowerCase();
   const savePrefs = () => { try { localStorage.setItem(K + 'prefs', JSON.stringify(prefs)); } catch (e) { /* אין מקום */ } };
   Looks.apply(prefs);
   window.Settings = { get: () => ({ sound: prefs.sound }) };
@@ -59,14 +63,14 @@
   // שמירה בחשבון (sync.js). changed: הגיעו נתונים ממכשיר אחר
   const cloud = Sync.start({ db: () => db, user: () => prefs.user, posOf: (id) => (db.puzzles[id] ? posKey(db.puzzles[id]) : ''), save: () => save(), changed: () => { if (['home', 'progress', 'opening', 'account'].includes(view)) render(); } });
   function loadDb() {
-    db = Object.assign({ puzzles: {}, done: {}, res: {}, fav: {}, played: {}, kpi: { sessions: [], first: [] } }, prefs.user ? read('u:' + prefs.user.toLowerCase(), {}) : {});
+    db = Object.assign({ puzzles: {}, done: {}, res: {}, fav: {}, played: {}, kpi: { sessions: [], first: [] } }, prefs.user ? read(dbKey(), {}) : {});
     if (db.open) db.open.items = db.open.items.filter(Openings.isMistake); // רשימה שנשמרה לפני שהוצאנו אי-דיוקים
     Training.init(db, Training.today()); Sync.init(db);
   }
   function save() {
     if (!prefs.user) return;
     cloud.touch();
-    const key = K + 'u:' + prefs.user.toLowerCase();
+    const key = K + dbKey();
     for (let i = 0; i < 6; i++) {
       try { localStorage.setItem(key, JSON.stringify(db)); return; } catch (e) {
         // האחסון מלא: מפנים חידות ישנות שכבר נפתרו ולא סומנו כמועדפות
@@ -114,7 +118,7 @@
     if (isLegal(location.hash.slice(1)) && !isLegal(view)) history.replaceState(null, '', location.pathname + location.search);
     // מסך פנימי מקבל צעד בהיסטוריה, כדי ש"אחורה" בטלפון יחזור לבית ולא יצא מהאתר
     if (view !== 'home' && !isLegal(view) && !(history.state && history.state.cp)) history.pushState({ cp: 1 }, '');
-    const cur = view === 'play' ? (S.mode === 'motif' ? 'mistake' : S.mode) : view === 'home' || view === 'weak' || view === 'opening' ? view : '';
+    const cur = view === 'play' ? (S.mode === 'motif' || S.mode === 'trial' ? 'mistake' : S.mode) : view === 'home' || view === 'weak' || view === 'opening' ? view : '';
     const link = (id, t, c) => `<button class="nl ${c || ''}" data-nav="${id}" ${cur === id ? 'aria-current="page"' : ''}>${t}</button>`;
     const [long, short, code] = T.other;
     const n = document.getElementById('nav'); n.setAttribute('aria-label', T.nav); n.classList.toggle('tabs', view !== 'play');
@@ -127,6 +131,7 @@
   function navTo(id) {
     if (id === 'account') return go(Account.me ? 'account' : 'signin');
     if (id === 'settings') return go(id);
+    if (id === 'mistake' && trying() && pool('trial').length) return openTrial();
     if (id !== 'home' && !Account.me) return go('signup');
     if (id === 'weak' || id === 'opening') return go(id);
     if (id !== 'home' && pool(id).length) return openMode(id);
@@ -145,6 +150,7 @@
   const rank = (p) => { const r = db.res[p.id]; return !r ? 0 : r.solved ? 2 : 1; }; // 0 חדשה, 1 עוד לא נפתרה, 2 נפתרה
   function pool(mode) {
     if (mode === 'sample') return SAMPLES;
+    if (mode === 'trial') return (db.trial || []).map((id) => db.puzzles[id]).filter(Boolean);
     if (mode === 'daily') { const d = daily(); return d.ids.filter((id) => !d.done[id]).map((id) => db.puzzles[id]).sort((a, b) => rank(a) - rank(b)); }
     if (mode === 'opening') return db.open ? db.open.items : [];
     if (mode === 'motif') return pool('mistake').filter((p) => Motifs.of(p) === focus);
@@ -182,18 +188,58 @@
         if (x.type === 'played') { db.played[x.item.id] = x.item; } else {
           db.puzzles[x.puzzle.id] = x.puzzle; me.found++;
           if (x.puzzle.type === 'brilliant') me.brill++;
+          if (trying()) return addTrial(me, x.puzzle);
           if (me.auto && view === 'wait' && !doneIn(x.puzzle.type, x.puzzle) && pool(x.puzzle.type).some((p) => p.id === x.puzzle.id)) { me.auto = false; db.kpi.first.push(Math.round(performance.now() - t0)); save(); openMode(x.puzzle.type, x.puzzle.id); return; }
         }
         progress();
       },
       gameDone(raw, acc) { if (!alive()) return; me.done++; if (raw) db.done[raw.url] = acc; save(); progress(); },
     }).catch((e) => ({ finished: true, failed: 0, e }));
-    if (!alive()) return;
+    if (!alive() || me.full) return;
     me.over = true; me.failed = r.failed;
     if (r.e) me.err = 'engine';
+    if (trying()) { if (!me.err && !me.partial) { db.trialEnd = 1; save(); } if (view === 'wait') go(pool('trial').length && db.trialEnd ? 'more' : 'home'); else progress(); return; }
     if (!me.err && !me.partial) { db.lastScan = now * 1000; save(); }
     if (view === 'wait') { view = 'home'; render(); } else progress();
   }
+  // ---------- ניסיון בלי הרשמה ----------
+  let tried = {}; // חידות שכבר הוצגו בביקור הזה
+  function startTrial(name) {
+    prefs.guest = prefs.user = name; savePrefs(); Analysis.stopScan(); scan = null; tried = {}; loadDb();
+    pool('trial').length ? goHome() : findTrial();
+  }
+  // חידה שנמצאה בסריקה. אחרי 5 טעויות עוצרים, כדי לא להעמיס על המכשיר סתם
+  function addTrial(me, p) {
+    const q = pool('trial');
+    if (p.type !== 'mistake' || q.length >= TRIAL || q.some((x) => posKey(x) === posKey(p))) return;
+    db.trial = q.map((x) => x.id).concat(p.id);
+    if (db.trial.length >= TRIAL) { db.trialEnd = 1; me.full = me.over = true; Analysis.stopScan(); }
+    save();
+    if (me.auto && view === 'wait') { me.auto = false; openMode('trial', p.id); } else progress();
+  }
+  const nextTrial = () => { const l = pool('trial').filter((p) => !doneIn('trial', p)); return l.find((p) => !tried[p.id]); };
+  function openTrial() {
+    const q = pool('trial'), left = q.filter((p) => !doneIn('trial', p));
+    if (!nextTrial() && db.trialEnd) tried = {}; // סיבוב נוסף על מה שלא נפתר
+    const p = nextTrial() || (db.trialEnd ? q[0] : null);
+    if (p) openMode('trial', p.id); else findTrial();
+  }
+  // מחכים לטעות הבאה, או ממשיכים חיפוש שנעצר
+  function findTrial() {
+    clearTimers(); S = null; view = 'wait';
+    if (scan && !scan.over && !scan.err) { scan.auto = true; render(); } else startScan();
+  }
+  function leaveTrial() { Analysis.stopScan(); scan = null; try { localStorage.removeItem(K + dbKey()); } catch (e) { /* אין אחסון */ } prefs.guest = prefs.user = ''; savePrefs(); loadDb(); goHome(); }
+  const trialDots = (q) => dots({ ids: q.map((p) => p.id), done: Object.fromEntries(q.filter((p) => db.res[p.id]).map((p) => [p.id, db.res[p.id].solved ? 1 : 2])) });
+  const joinHtml = () => `<section class="offer"><h2>${T.joinT}</h2><ul>${T.joinL.map((x) => `<li>${x}</li>`).join('')}</ul>${nav('signup', T.landCta, 'btn main')}</section>`;
+  function trialHome() {
+    const q = pool('trial'), left = q.filter((p) => !doneIn('trial', p)).length, busy = scan && !scan.over && !scan.err, off = busy || db.trialEnd;
+    return `<main class="home"><div><h1><bdi>${esc(prefs.user)}</bdi></h1><p class="lead">${T.leadUser}</p></div>
+      ${q.length ? `<section class="daily"><h2>${T.tryT(q.length)}</h2>${trialDots(q)}<button class="btn ${left ? 'main' : ''}" data-a="trial">${!left && db.trialEnd ? T.moAgain : left === q.length ? T.dStart : T.dGo}</button></section>` : ''}
+      ${scan && scan.full ? '' : scanHtml()}${q.length || off ? '' : `<div class="acts"><button class="btn main" data-a="trial">${T.tryBtn}</button></div>`}
+      ${q.length || db.trialEnd ? joinHtml() : ''}<div class="acts">${nav('signin', T.haveAcc)}<button class="btn" data-a="untry">${T.tryOther}</button></div>${foot()}</main>`;
+  }
+
   // משחקים שנסרקו לפני שנמדד דיוק: מודדים אותם פעם אחת, ברקע, כשנכנסים לדף ההתקדמות
   let measuring = null; // { n: כמה משחקים נמצאו }
   async function measure() {
@@ -288,9 +334,11 @@
     return `<section class="daily"><h2>${T.moT}</h2><p class="mot">${t}</p><p>${T.moN(a.n, n)} ${tip}</p>${!left && open('mistake') ? `<p class="hintp">${T.lockDone}</p>` : `<button class="btn main" data-focus="${a.k}">${left ? T.moGo(left) : T.moAgain}</button>`}${top[1] && top[1].n > 1 ? `<p class="hintp">${T.moNext} ${top.slice(1, 3).filter((x) => x.n > 1).map((x) => `${T.mo[x.k][0]} (${x.n})`).join(', ')}</p>` : ''}</section>`;
   }
   function homeHtml() {
+    if (trying()) return trialHome();
     if (!Account.me) {
       return `<main class="home"><div><h1>${T.h1}</h1><p class="lead">${T.lead}</p></div>
-        <div class="acts">${nav('signup', T.landCta, 'btn main')}${nav('signin', T.haveAcc)}<button class="btn" data-mode="sample">${T.sampleBtn}</button></div>${foot()}</main>`;
+        <form class="try" novalidate>${field('u', T.user, 'text', 'off')}<button class="btn main">${T.tryBtn}</button>${err()}<p class="hintp agree2">${T.tryHint(TRIAL)} ${L().tryAgree(...['privacy', 'terms'].map((k) => `<a href="#${k}" target="_blank" rel="noopener">${L()[k]}</a>`))}</p></form>
+        <div class="acts">${nav('signin', T.haveAcc)}<button class="btn" data-mode="sample">${T.sampleBtn}</button></div>${foot()}</main>`;
     }
     const prem = Account.premium();
     const mode = (id, icon, cls, [t, s]) => {
@@ -348,6 +396,7 @@
         <div class="acts"><button class="btn" data-a="home">${T.homeBtn}</button></div>`;
     },
     opening: openingHtml,
+    more: () => { const q = pool('trial'), n = q.filter((p) => doneIn('trial', p)).length; return `<div class="fin"><h1>${T.moreT(n, q.length)}</h1>${trialDots(q)}</div>${joinHtml()}<div class="acts"><button class="btn" data-a="trial">${n < q.length ? T.moreBack : T.moAgain}</button><button class="btn" data-a="home">${T.homeBtn}</button></div>`; },
     settings: settingsHtml,
     done: () => {
       const day = daily(), n = day.ids.length, ok = day.ids.filter((id) => day.done[id] === 1).length, more = open('mistake'), gone = solvedPos(), back = Training.dueOn(db, Training.today() + 1, (p) => paceOk(p) && (!more || !gone.has(posKey(p)))), sn = Training.streak(db, Training.today());
@@ -381,11 +430,11 @@
   const SAMPLES = [{ id: 'sample', type: 'brilliant', kind: 'brilliant', fen: 'rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5', ply: 8, prevFen: null, prevUci: null, prev: null, played: { san: 'h3', uci: 'h2h3' }, best: 'f3e5', before: 219, after: 60, alt: 60, sac: { uci: 'f3e5', piece: 'q' },
     lines: [{ uci: 'f3e5', score: 219, pv: ['f3e5'] }, { uci: 'h2h3', score: 60, pv: ['h2h3'] }], accept: ['g4d1', 'c4f7', 'e8e7', 'c3d5'], meta: { color: 'w', myRating: 1200, oppRating: 1200, end: 0 } }];
   const guest = (p) => p.id === 'sample'; // לא מהמשחקים של השחקן: בלי מכסה ובלי שמירה
-  const free1 = (p) => guest(p) || p.open || Account.can(p.type, p.id);
+  const free1 = (p) => guest(p) || trying() || p.open || Account.can(p.type, p.id);
   function wall(mode) { go('premium'); limited = mode; render(); }
   // רושם את החידה במכסה היומית. false = אי אפשר לפתוח אותה עכשיו
   async function claim(p, mode) {
-    if (guest(p) || p.open) return true;
+    if (guest(p) || p.open || trying()) return true;
     try { if (await Account.use(p.type, p.id)) return true; wall(mode); } catch (e) { goHome(); $app.querySelector('.home').insertAdjacentHTML('afterbegin', `<p class="err" role="alert">${T.err[e.code] || T.err.net}</p>`); }
     return false;
   }
@@ -412,6 +461,7 @@
   }
   async function nextPuzzle() {
     if (guest(S.p)) return go(Account.me ? 'home' : 'signup');
+    if (S.mode === 'trial') { const n = nextTrial(); return n ? loadPuzzle(n) : db.trialEnd ? go('more') : findTrial(); }
     if (S.mode === 'daily' && Training.complete(db.day)) return go('done');
     if (opening) return;
     const [mode, rest] = upNext(), n = rest.find(free1);
@@ -459,7 +509,7 @@
   const b = (a, t, c) => `<button class="btn ${c || ''}" data-a="${a}">${t}</button>`;
 
   function loadPuzzle(p) {
-    clearTimers();
+    clearTimers(); if (S.mode === 'trial') tried[p.id] = 1;
     Object.assign(S, { p, seen: { ...S.seen, [p.id]: 1 }, hints: 0, tries: 0, last: null, pev: {}, an: {}, x: null, solvedNow: false, up: 0, playing: false, graded: false, again: !!db.srs[p.id] });
     paintCtx();
     solveState(true);
@@ -482,7 +532,7 @@
     document.querySelectorAll('.tip').forEach((x) => x.remove());
     if (board.drawMode) $('#board').insertAdjacentHTML('afterend', `<div class="tip" role="status" dir="${T.dir}">${T.drawTip}</div>`);
   }
-  const nextT = () => (S.mode === 'sample' ? T.sampleNext : S.mode === 'daily' && Training.complete(db.day) ? T.finish : T.next);
+  const nextT = () => (S.mode === 'sample' ? T.sampleNext : (S.mode === 'daily' && Training.complete(db.day)) || (S.mode === 'trial' && db.trialEnd && !nextTrial()) ? T.finish : T.next);
   function paintFav() { const f = $('#fav'), on = !!db.fav[S.p.id]; f.textContent = on ? '★' : '☆'; f.classList.toggle('on', on); f.setAttribute('aria-pressed', on); }
 
   // העמדה שלפני המהלך; בטעינה ראשונה היריב משחק את מהלכו האחרון כדי להזכיר את ההקשר
@@ -852,19 +902,29 @@
     $app.querySelectorAll('input,textarea').forEach((i) => { if (i.type === 'checkbox') ticked = i.checked; else keep[i.id] = i.value; });
     const legend = $('.legend') && $('.legend').open;
     if (view === 'home') { $app.innerHTML = homeHtml(); if (legend) $('.legend').open = true; }
-    else if (view === 'wait') $app.innerHTML = `<main class="wait"><h2>${T.waitTitle}</h2><div id="scan">${scanHtml()}</div></main>`;
+    else if (view === 'wait') $app.innerHTML = `<main class="wait"><h2>${trying() && pool('trial').length ? T.waitNext : T.waitTitle}</h2><div id="scan">${scanHtml()}</div></main>`;
     else $app.innerHTML = `<main class="home form ${isLegal(view) ? 'legal' : ''}">${pages[view]()}</main>`;
     if (view === 'account') $('#u').value = Account.me.chess;
+    if (view === 'signup' && prefs.guest) $('#u').value = prefs.guest;
     for (const id in keep) { const e = document.getElementById(id); if (e && keep[id]) e.value = keep[id]; }
     if (ticked && $('#ok')) $('#ok').checked = true;
     if (focus && document.getElementById(focus)) document.getElementById(focus).focus();
   }
   // נכנסים לחשבון: טוענים את הנתונים של השחקן ומתחילים לנתח אם אין חידות
   function enterApp() {
-    prefs.user = Account.me.chess; savePrefs(); Analysis.stopScan(); scan = measuring = opRun = null; loadDb();
+    Analysis.stopScan(); scan = measuring = opRun = null;
+    prefs.user = Account.me.chess;
+    // מה שנעשה בניסיון בלי הרשמה עובר לחשבון, אם זה אותו שחקן ואין לו כבר נתונים כאן
+    if (prefs.guest) try {
+      const from = K + 'g:' + prefs.guest.toLowerCase(), to = K + dbKey(), old = localStorage.getItem(from);
+      localStorage.removeItem(from);
+      if (old && prefs.guest.toLowerCase() === prefs.user.toLowerCase() && !localStorage.getItem(to)) localStorage.setItem(to, old);
+    } catch (e) { /* אין אחסון */ }
+    prefs.guest = ''; savePrefs(); loadDb();
+    const was = db.trial; if (was) { delete db.trial; delete db.trialEnd; save(); }
     if (!prefs.user) return go('account');
     cloud.run();
-    if (Object.keys(db.puzzles).length) { goHome(); return checkNew(); }
+    if (Object.keys(db.puzzles).length) { goHome(); return was ? startScan() : checkNew(); } // אחרי ניסיון: ממשיכים לכל שאר המשחקים
     view = 'wait'; startScan();
   }
   function paintStars() { $app.querySelectorAll('[data-star]').forEach((x) => { x.className = +x.dataset.star <= stars ? 'on' : ''; x.setAttribute('aria-pressed', +x.dataset.star === stars); }); }
@@ -888,6 +948,7 @@
     if (at === 'signin' && !pw) return say('login', 'pw');
     btn.disabled = true; $('#ferr').textContent = T.working;
     try {
+      if (at === 'home') { const name = await ChessCom.player(u); if (view === at && !Account.me) startTrial(name); return; }
       if (at === 'signup') { await Account.signUp(em, pw, await ChessCom.player(u), I18N.lang); Stats.signup(); return enterApp(); }
       if (at === 'signin') { await Account.signIn(em, pw); return enterApp(); }
       if (at === 'reset') { await Account.reset(em); if (view === at) ok(T.resetSent); }
@@ -897,7 +958,7 @@
   }
   // לפני יציאה מנסים לשמור מה שעוד לא נשמר, אבל לא מחכים יותר מ-3 שניות
   async function leave() { await Promise.race([cloud.run(), new Promise((r) => setTimeout(r, 3000))]); signOut(); }
-  function signOut() { Analysis.stopScan(); scan = measuring = opRun = null; Account.signOut(); prefs.user = ''; savePrefs(); loadDb(); goHome(); }
+  function signOut() { Analysis.stopScan(); scan = measuring = opRun = null; Account.signOut(); prefs.user = prefs.guest = ''; savePrefs(); loadDb(); goHome(); }
   async function delAccount() {
     const x = $('[data-a=del]');
     if (!x.dataset.sure) { x.dataset.sure = 1; x.textContent = T.delSure; x.classList.add('danger'); return; }
@@ -911,7 +972,7 @@
     evalbar: () => { prefs.evalBar = !prefs.evalBar; savePrefs(); paintBar(); }, next: nextPuzzle, hint, reveal, proof, good, why, free, undo: undoFree, best: showBest, explore, xbest: xBest, line: () => demo(S.v), lang: switchLang, stop: stopScan,
     retry: () => solveState(false), replay: () => playFrom(0), back: () => manual(-1), fwd: () => manual(1),
     fav: () => { const id = S.p.id; if (db.fav[id]) delete db.fav[id]; else db.fav[id] = 1; db.favT[id] = Date.now(); save(); paintFav(); },
-    pen: togglePen,
+    pen: togglePen, trial: openTrial, untry: leaveTrial,
     sound: () => { prefs.sound = !prefs.sound; savePrefs(); paintSound(); },
     signout: leave, del: delAccount, again: () => { const m = limited, p = pool(m).find(free1); if (p) openMode(m, p.id); },
     bullet: toggleBullet, progress: () => go('progress'),
