@@ -14,9 +14,10 @@
     q: '<path d="M13.8 31.6 10.6 16.4l5.6 7.5.9-11.1 3.6 9.3 1.8-10.9 1.8 10.9 3.6-9.3.9 11.1 5.6-7.5-3.2 15.2z"/><circle cx="10.6" cy="15.2" r="2.2"/><circle cx="17.1" cy="11.5" r="2.2"/><circle cx="22.5" cy="10.2" r="2.2"/><circle cx="27.9" cy="11.5" r="2.2"/><circle cx="34.4" cy="15.2" r="2.2"/><path class="ln" d="M15 27.8h15"/>' + COLLAR + BASE,
     k: '<path d="M21.2 13.6h2.6v6.6h-2.6z"/><path d="M14 31.6c-3.8-5.1-3.4-11.8 2.3-13.2 2.9-.7 5 .6 6.2 2.9 1.2-2.3 3.3-3.6 6.2-2.9 5.7 1.4 6.1 8.1 2.3 13.2z"/><path d="M21.2 4.4h2.6v3.2H27v2.6h-3.2v4.4h-2.6v-4.4H18V7.6h3.2z"/><path class="ln" d="M15.1 27.8h14.8"/>' + COLLAR + BASE,
   };
-  function pieceSvg(p) {
-    const white = p === p.toUpperCase();
-    return `<svg class="piece ${white ? 'pw' : 'pb'}" viewBox="2.5 2.4 40 39.6">${SHAPES[p.toLowerCase()]}</svg>`;
+  // set = סט כלים (looks.js). בלי set: מה שהשחקן בחר בהגדרות
+  function pieceSvg(p, set) {
+    const white = p === p.toUpperCase(), t = p.toLowerCase(), k = set || global.Looks.pieces;
+    return `<svg class="piece ${white ? 'pw' : 'pb'} ps-${k}" viewBox="2.5 2.4 40 39.6">${global.Looks.SHAPES(k, t) || SHAPES[t]}</svg>`;
   }
 
   class Board {

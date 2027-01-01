@@ -1,7 +1,7 @@
 // ChessRetry – מסכים, מצב ושמירה מקומית
 (function () {
   'use strict';
-  const { Chess, Board, Engine, Analysis, Brilliant, ChessCom, Sound, Account } = window;
+  const { Chess, Board, Engine, Analysis, Brilliant, ChessCom, Sound, Account, Looks } = window;
   const $app = document.getElementById('app');
   const $ = (s) => $app.querySelector(s);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -29,12 +29,13 @@
   const K = 'chessprove:';
   const read = (k, d) => { try { return JSON.parse(localStorage.getItem(K + k)) || d; } catch (e) { return d; } };
   const PACES = ['rapid', 'blitz', 'daily']; // בולט רק למי שבחר בו (prefs.bullet): שם הטעויות הן לרוב של שעון
-  const prefs = Object.assign({ user: '', classes: PACES, bullet: false, sound: true, evalBar: true, lang: '' }, read('prefs', {}));
+  const prefs = Object.assign({ user: '', classes: PACES, bullet: false, sound: true, evalBar: true, lang: '', board: '', pieces: '', bg: '' }, read('prefs', {}));
   prefs.classes = PACES.filter((k) => prefs.classes.includes(k)); // הגדרה ישנה יכולה להכיל בולט
   const paceOk = (p) => prefs.bullet || p.meta.tc !== 'bullet';
   if (!prefs.classes.length) prefs.classes = PACES;
   prefs.user = Account.me ? Account.me.chess : ''; // שם המשתמש מגיע מהחשבון
   const savePrefs = () => { try { localStorage.setItem(K + 'prefs', JSON.stringify(prefs)); } catch (e) { /* אין מקום */ } };
+  Looks.apply(prefs);
   window.Settings = { get: () => ({ sound: prefs.sound }) };
   // אותה עמדה ממשחקים שונים היא אותה חידה (בלי מוני המהלכים שבסוף ה-FEN)
   const posKey = (p) => p.fen.split(' ').slice(0, 4).join(' ');
@@ -120,10 +121,12 @@
     n.innerHTML = `<button class="logo" data-nav="home" aria-label="ChessRetry, ${T.home}">Chess<b>Retry</b></button>
       <div class="links">${link('home', T.home, 'wide')}${link('mistake', T.mistakes)}${link('brilliant', T.brilliants)}${link('fav', T.favs, 'wide')}${link('weak', T.weak, 'weak')}${link('opening', T.op, 'weak')}</div>
       <button class="nl lang" data-a="lang" lang="${code}" aria-label="${long}"><span class="long">${long}</span><span class="short">${short}</span></button>
+      <button class="icon" data-nav="settings" aria-label="${T.set}" title="${T.set}" ${view === 'settings' ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" width="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button>
       <button class="icon" data-nav="account" aria-label="${Account.me ? T.account : T.signin}" ${view === 'account' ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></button>`;
   }
   function navTo(id) {
     if (id === 'account') return go(Account.me ? 'account' : 'signin');
+    if (id === 'settings') return go(id);
     if (id !== 'home' && !Account.me) return go('signup');
     if (id === 'weak' || id === 'opening') return go(id);
     if (id !== 'home' && pool(id).length) return openMode(id);
@@ -305,6 +308,24 @@
         <div class="acts"><button class="btn" data-a="rescan" ${scan && !scan.over && !scan.err ? 'disabled' : ''}>${T.moreGames}</button>${any || Object.keys(db.done).length ? `<button class="btn" data-a="progress">${T.prT}</button>` : ''}</div>${foot()}</main>`;
   }
 
+  // ---------- דרגה והגדרות מראה ----------
+  const solvedN = () => Object.values(db.res).filter((r) => r.solved).length;
+  function rankHtml() {
+    const n = solvedN(), r = Looks.rank(n);
+    return `<section class="rkcard">${Looks.rankSvg(r.i)}<div><p class="hintp">${T.rkNo(r.i + 1)}</p><h2>${T.ranks[r.i]}</h2><div class="track"><i style="transform:scaleX(${r.f})"></i></div><p class="hintp">${r.next ? T.rkNext(n, r.next) : T.rkTop(n)}</p></div></section>`;
+  }
+  function settingsHtml() {
+    const cur = { board: Looks.pick(Looks.BOARDS, prefs.board), pieces: Looks.pieces, bg: Looks.pick(Looks.BGS, prefs.bg) }, P = Board.pieceSvg;
+    const four = (a, set) => `<span class="sw" ${a}><i class="l">${P('K', set)}</i><i class="d">${P('n', set)}</i><i class="d">${P('P', set)}</i><i class="l">${P('q', set)}</i></span>`;
+    const group = (k, title, ids, names, art) => `<section><h2>${title}</h2><div class="looks" role="group" aria-label="${title}">${ids.map((id, i) => `<button class="look" data-look="${k}" data-v="${id}" aria-pressed="${id === cur[k]}">${art(id)}<span>${names[i]}</span></button>`).join('')}</div></section>`;
+    return `<h1>${T.set}</h1>${group('board', T.setBoard, Looks.BOARDS, T.boards, (id) => four(`data-board="${id}"`))}${group('pieces', T.setPieces, Looks.PIECES, T.pieceSets, (id) => four('', id))}${group('bg', T.setBg, Looks.BGS, T.bgs, (id) => `<span class="sw bgs" data-bg="${id}"><b></b><b></b></span>`)}
+      <div class="acts"><button class="btn" data-a="home">${T.homeBtn}</button></div>`;
+  }
+  function setLook(k, v) {
+    prefs[k] = v; savePrefs(); Looks.apply(prefs); render();
+    const e = $(`[data-look="${k}"][data-v="${v}"]`); if (e) e.focus({ preventScroll: true }); // הציור מחדש מוחק את המיקוד של המקלדת
+  }
+
   // ---------- חשבון ופרימיום ----------
   const legal = (k, list) => `<h1>${L()[k]}</h1><p class="hintp">${L().updated} <bdi>${dateOf(Date.parse(LEGAL.date) / 1000)}</bdi></p>${list.map(([h, p]) => `<section><h2>${h}</h2><p>${p}</p></section>`).join('')}<div class="acts"><button class="btn" data-a="home">${T.homeBtn}</button></div>`;
   let stars = 0; // הדירוג שנבחר בטופס חוות הדעת
@@ -327,6 +348,7 @@
         <div class="acts"><button class="btn" data-a="home">${T.homeBtn}</button></div>`;
     },
     opening: openingHtml,
+    settings: settingsHtml,
     done: () => {
       const day = daily(), n = day.ids.length, ok = day.ids.filter((id) => day.done[id] === 1).length, more = open('mistake'), gone = solvedPos(), back = Training.dueOn(db, Training.today() + 1, (p) => paceOk(p) && (!more || !gone.has(posKey(p)))), sn = Training.streak(db, Training.today());
       return `<div class="fin"><p class="big num">🔥 ${sn}</p><h1>${T.fT}</h1><p class="lead">${T.fStreak(sn)}</p>${dots(day)}<p>${T.fScore(ok, n)}</p>${back ? `<p class="hintp">${T.fBack(back)}</p>` : ''}</div>
@@ -338,7 +360,7 @@
     signup: () => `<h1>${T.signup}</h1>${testNote()}<form novalidate>${field('u', T.user, 'text', 'off', T.chessHint)}${field('em', T.email, 'email', 'email')}${field('pw', T.pass, 'password', 'new-password', T.passHint)}<label class="agree"><input type="checkbox" id="ok"><span>${L().agree(...['privacy', 'terms'].map((k) => `<a href="#${k}" target="_blank" rel="noopener">${L()[k]}</a>`))}</span></label>${err()}<button class="btn main">${T.signup}</button><p class="hintp">${T.stored}</p></form>${nav('signin', T.toSignin, 'link')}`,
     signin: () => `<h1>${T.signin}</h1>${testNote()}<form novalidate>${field('em', T.email, 'email', 'email')}${field('pw', T.pass, 'password', 'current-password')}${err()}<button class="btn main">${T.signin}</button></form>${nav('reset', T.forgot, 'link')}${nav('signup', T.toSignup, 'link')}`,
     reset: () => `<h1>${T.forgot}</h1><form novalidate>${field('em', T.email, 'email', 'email')}${err()}<button class="btn main">${T.sendReset}</button></form>${nav('signin', T.toSignin, 'link')}`,
-    account: () => { const a = Account.me, prem = Account.premium(); return `<h1>${T.account}</h1><p class="lead"><bdi>${esc(a.email)}</bdi></p>
+    account: () => { const a = Account.me, prem = Account.premium(); return `<h1>${T.account}</h1><p class="lead"><bdi>${esc(a.email)}</bdi></p>${rankHtml()}
       ${Account.free ? '' : `<div class="plan"><p><b>${prem ? T.premiumPlan : T.freePlan}</b> ${prem ? T.until(dateOf(a.until / 1000)) : T.freeLine}</p>${prem ? '' : nav('premium', T.premiumPlan)}</div>`}
       <form novalidate>${field('u', T.user, 'text', 'off')}${err()}<button class="btn">${T.save}</button></form>
       <div><span class="lbl">${T.tcNote}</span>${tcChips()}<p class="hintp">${T.buNote}</p></div>${cloud.ok ? `<p class="hintp">✓ ${T.synced}</p>` : ''}
@@ -429,7 +451,7 @@
   }
   const badge = (sq, g) => ({ sq, cls: g, text: ICON[g] });
   // f מחזירה [תוכן, כפתורים, תוספת]. נשמרת כדי לצייר שוב בהחלפת שפה
-  function panel(f) { S.panel = f; const [h, acts, extra] = f(); $('#panel').innerHTML = `<div class="msg">${h}</div>${extra || ''}<div class="acts">${acts}</div>`; }
+  function panel(f) { S.panel = f; const [h, acts, extra] = f(); $('#panel').innerHTML = `<div class="msg">${S.up ? `<p class="up" role="status">${Looks.rankSvg(S.up)}<span>${T.rkUp(T.ranks[S.up])}</span></p>` : ''}${h}</div>${extra || ''}<div class="acts">${acts}</div>`; }
   function repaint() {
     panel(S.panel); setEval(S.ev);
     const x = $('.btn.auto'); if (x) x.classList.remove('auto');
@@ -438,7 +460,7 @@
 
   function loadPuzzle(p) {
     clearTimers();
-    Object.assign(S, { p, seen: { ...S.seen, [p.id]: 1 }, hints: 0, tries: 0, last: null, pev: {}, an: {}, x: null, solvedNow: false, playing: false, graded: false, again: !!db.srs[p.id] });
+    Object.assign(S, { p, seen: { ...S.seen, [p.id]: 1 }, hints: 0, tries: 0, last: null, pev: {}, an: {}, x: null, solvedNow: false, up: 0, playing: false, graded: false, again: !!db.srs[p.id] });
     paintCtx();
     solveState(true);
   }
@@ -501,7 +523,7 @@
     if (S.p.open) { if (ok) { db.open.ok[S.p.id] = 1; save(); } S.graded = true; return; }
     const id = S.p.id, was = db.res[id];
     const r = db.res[id] = was || { grade, firstTry: ok && !S.hints, hints: S.hints, solved: false };
-    if (ok && !r.solved) { r.solved = true; r.at = Date.now(); markSession().solved++; } if (ok) paintCtx();
+    if (ok && !r.solved) { r.solved = true; r.at = Date.now(); markSession().solved++; const n = solvedN(), up = Looks.rankOf(n); if (up > Looks.rankOf(n - 1)) S.up = up; } if (ok) paintCtx();
     if (!S.graded) { S.graded = true; if (Training.answer(db, id, ok && !S.hints, Training.today())) Stats.daily(); }
     save();
   }
@@ -900,6 +922,7 @@
     if (t.dataset.a) ACT[t.dataset.a]();
     else if (t.dataset.nav) navTo(t.dataset.nav);
     else if (t.dataset.star) { stars = stars === +t.dataset.star ? 0 : +t.dataset.star; paintStars(); }
+    else if (t.dataset.look) setLook(t.dataset.look, t.dataset.v);
     else if (t.dataset.go) go(t.dataset.go);
     else if (t.dataset.focus) { focus = t.dataset.focus; openMode('motif'); }
     else if (t.dataset.om) openMode('opening', db.open.items[+t.dataset.om].id);

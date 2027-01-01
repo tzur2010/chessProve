@@ -39,7 +39,7 @@ window.LAYOUT = async (only) => {
     const w = () => f.contentWindow, q = (s) => w().document.querySelector(s), c = async (s, ms) => { const e = q(s); if (!e) { out.add(`${W}x${H} ${lang}: missing ${s}`); return; } e.click(); await wait(ms || 60); };
     await load(); await wait(150); check(w(), 'home');
     if (q('[data-mode=daily]')) { await c('[data-mode=daily]', 400); check(w(), 'daily'); await c('[data-a=reveal]', 300); await c('[data-a=next]', 400); await c('[data-a=reveal]', 300); check(w(), 'daily last'); await c('[data-a=next]', 200); check(w(), 'done'); if (!q('.fin')) out.add(W + ' no finish page'); await c('[data-a=home]'); check(w(), 'home after'); }
-    await c('.nav [data-nav=account]'); check(w(), 'home/account');
+    await c('.nav [data-nav=account]'); check(w(), 'home/account'); await c('.nav [data-nav=settings]'); check(w(), 'settings');
     for (const h of ['privacy', 'terms', 'contact']) { w().location.hash = h; await wait(80); check(w(), h); }
     await c('.nav [data-nav=home]');
     if (q('[data-a=progress]')) { await c('[data-a=progress]'); check(w(), 'progress'); await c('[data-a=home]'); }
@@ -63,4 +63,13 @@ window.LAYOUT = async (only) => {
     }
   } finally { localStorage.clear(); for (const k in saved) localStorage.setItem(k, saved[k]); }
   return out.size ? [...out].join('\n') : 'ALL OK';
+};
+// דרגות וסטים של כלים: RANKS()
+window.RANKS = () => {
+  const L = window.Looks, out = [], ok = (t, x) => out.push((x ? 'PASS ' : 'FAIL ') + t);
+  ok('גבולות', [[0, 0], [4, 0], [5, 1], [19, 1], [20, 2], [49, 2], [50, 3], [100, 4], [999, 8], [1000, 9], [5000, 9]].every(([n, i]) => L.rankOf(n) === i));
+  ok('כמה חסר', L.rank(12).next === 20 && L.rank(0).next === 5 && L.rank(1000).next === 0 && L.rank(1000).f === 1 && L.rank(5).f === 0);
+  for (const l of ['en', 'he']) { window.I18N.set(l); const t = window.I18N.t; ok('שמות ' + l, t.ranks.length === L.RANKS.length && t.boards.length === L.BOARDS.length && t.pieceSets.length === L.PIECES.length && t.bgs.length === L.BGS.length); }
+  ok('ערך לא מוכר', L.pick(L.BOARDS, 'x') === 'slate');
+  return out.join('\n');
 };
