@@ -45,7 +45,7 @@ bdi,.ltr{direction:ltr;unicode-bidi:isolate}
 .nl{min-height:44px;padding:0 12px;border-radius:8px;color:var(--dim);font-weight:500;font-size:15px;white-space:nowrap}.nl:hover{color:var(--ink);background:var(--panel)}
 .nl[aria-current]{color:var(--ink);box-shadow:inset 0 -3px var(--accent);border-radius:0}
 .nl .short{display:none}
-@media(max-width:720px){.nav{padding:0 6px;gap:0}.logo{font-size:18px;padding:0 4px}.links{margin-inline-start:2px;gap:0}.nl{padding:0 7px;font-size:14px}.nl.wide,.nl .long{display:none}.nl .short{display:inline}.nav .icon{width:38px;font-size:17px}.nl.lang{min-width:40px}
+@media(max-width:1000px){.nav{padding:0 6px;gap:0}.logo{font-size:18px;padding:0 4px}.links{margin-inline-start:2px;gap:0}.nl{padding:0 7px;font-size:14px}.nl.wide,.nl .long{display:none}.nl .short{display:inline}.nav .icon{width:38px;font-size:17px}.nl.lang{min-width:40px}
 /* בטלפון הלשוניות יורדות לשורה משלהן. בזמן חידה הלוח צריך את המקום, ולכן מפת החולשות מוסתרת שם */
 .nav.tabs{height:auto;min-height:var(--nav);flex-wrap:wrap}.nav.tabs .lang{margin-inline-start:auto}.nav.tabs .links{order:1;flex:0 0 100%;margin:0}.nav.tabs .links .nl{flex:1;padding:0 4px}.nav:not(.tabs) .weak{display:none}}
 
@@ -196,7 +196,16 @@ textarea.field{resize:vertical;padding-block:10px;line-height:1.5}
 .bgs{background:var(--bg);border:1px solid var(--line);grid-template:30px 14px/1fr;align-content:center;gap:8px;padding:0 10px}.bgs b{background:var(--panel);border-radius:5px;border:1px solid var(--line)}.bgs b+b{background:var(--accent);border:0;width:60%}
 .nav .icon[aria-current]{color:var(--accent)}[data-bg=light] .eval{box-shadow:0 0 0 1px var(--line)}
 .rkcard{display:grid;grid-template-columns:88px minmax(0,1fr);gap:16px;align-items:center;padding:16px;border-radius:12px;background:var(--panel)}.rk{width:100%;display:block}.rkcard h2{font-size:24px;line-height:1.2;margin:0 0 8px}.rkcard .hintp:first-child{margin:0}.rkcard .track{background:var(--btn)}
-.msg .up{display:flex;align-items:center;gap:10px;margin-bottom:8px;color:var(--ink);font-size:17px}.up .rk{width:40px;flex:none}
 /* ניסיון בלי הרשמה */
 .try{grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px}.try .btn{min-height:48px}.try .err,.try .hintp{grid-column:1/-1;margin:0}.try .err:empty{display:none}.agree2 a{color:inherit}
 @media(max-width:480px){.try{grid-template-columns:minmax(0,1fr)}}
+/* הדרגה למעלה, חלון עליית דרגה ותארים */
+.nav .icon.me{width:auto;display:flex;align-items:center;gap:6px;padding:0 4px;font-size:13px;font-weight:700;color:var(--dim)}.nav .icon.me[aria-current]{color:var(--accent)}
+.ring{position:relative;width:38px;height:38px;flex:none;display:grid;place-items:center}.ring>svg:first-child{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);fill:none;stroke:var(--btnh);stroke-width:3}.ring .on{stroke:var(--accent)}.ring .rk{width:30px}
+@media(max-width:1000px){.nav:not(.tabs) .lang{display:none}.nav .icon.me{flex-direction:column;justify-content:center;font-size:11px;line-height:12px;gap:1px;padding:0 2px;min-width:40px}.ring{width:31px;height:31px}.ring .rk{width:23px}}
+@media(max-width:400px){.nav:not(.tabs) [data-nav=settings]{display:none}}@media(max-width:340px){.nav:not(.tabs) .logo{font-size:16px;padding:0 2px}.nav:not(.tabs) .nl{padding:0 5px}}
+.rankup{margin:auto;width:min(340px,calc(100vw - 32px));border:2px solid var(--accent);border-radius:18px;background:var(--panel);color:var(--ink);padding:28px 20px 20px;text-align:center;overflow:hidden;animation:jump .45s cubic-bezier(.2,1.5,.4,1)}.rankup::backdrop{background:rgba(8,12,16,.72)}
+.rankup .rk{width:150px;margin:0 auto 12px}.rankup p{color:var(--dim)}.rankup h2{font-size:34px;line-height:1.2;margin:0 0 6px}.rankup .btn{width:100%;margin-top:18px}
+@keyframes jump{from{transform:scale(.4);opacity:0}}
+.bits i{position:absolute;top:-12px;inset-inline-start:var(--x);width:8px;height:12px;border-radius:2px;background:var(--c);opacity:0;animation:drop 1.9s var(--d) ease-in 2}@keyframes drop{0%{opacity:1}to{transform:translateY(420px) rotate(540deg);opacity:0}}
+.titles{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:12px;text-align:center;font-size:14px;color:var(--dim)}.titles .rk{width:56px;margin:0 auto 4px}.titles li:first-child{color:var(--ink);font-weight:700}

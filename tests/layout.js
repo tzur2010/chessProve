@@ -5,7 +5,7 @@ window.LAYOUT = async (only) => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), out = new Set(), saved = { ...localStorage };
   const meta = { color: 'w', myRating: 1512, oppRating: 1498, opp: 'averylongopponentname_2000', result: 'loss', tc: 'rapid', control: '900+10', url: 'https://www.chess.com/game/live/1', end: 1766000000 };
   const p = { id: 'x1', type: 'mistake', kind: 'blunder', grade: 'blunder', clock: '0:04:31', fen: 'rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5', ply: 8, prevFen: null, prevUci: null, prev: null, played: { san: 'h3', uci: 'h2h3' }, best: 'f3e5', before: 219, after: 60, alt: 60, refute: ['g4f3', 'd1f3'], lines: [{ uci: 'f3e5', score: 219, pv: ['f3e5'] }], accept: ['g4d1', 'c4f7', 'e8e7', 'c3d5'], meta };
-  const db = { puzzles: { x1: p, x3: { ...p, id: 'x3', fen: p.fen.replace('0 5', '0 6') }, x2: { ...p, id: 'x2', type: 'brilliant', kind: 'brilliant', sac: { uci: 'f3e5', piece: 'q' } } }, done: { a: 1 }, res: { x1: { solved: true, firstTry: true } }, fav: { x1: 1 }, played: { a: { id: 'a', san: 'Nxe5', move: 23, meta } }, kpi: { sessions: [], first: [] } };
+  const db = { puzzles: { x1: p, x3: { ...p, id: 'x3', fen: p.fen.replace('0 5', '0 6') }, x2: { ...p, id: 'x2', type: 'brilliant', kind: 'brilliant', sac: { uci: 'f3e5', piece: 'q' } } }, done: { a: 1 }, res: { x1: { solved: true, firstTry: true }, ...Object.fromEntries(Array.from({ length: 230 }, (_, j) => ['s' + j, { solved: true }])) }, fav: { x1: 1 }, played: { a: { id: 'a', san: 'Nxe5', move: 23, meta } }, kpi: { sessions: [], first: [] } };
   for (let i = 4; i < 9; i++) db.puzzles['x' + i] = { ...p, id: 'x' + i, lines: [{ uci: 'f3e5', score: 219, pv: ['f3e5', 'g4d1', 'c4f7', 'e8e7', 'c3d5'] }] }; // למפת החולשות
   const om = { ...p, id: 'o:1', open: true, grade: 'mistake', n: 5, of: 12, name: 'Queens Pawn Opening Chigorin Variation', path: 'd4 d5 Nc3 Nf6 Bf4 Nc6 Nb5 e5 Bxe5 Bd6 Nxd6+ cxd6'.split(' '), refute: ['g4f3', 'd1f3', 'g8f6', 'd2d3', 'b8c6'], lines: [{ uci: 'f3e5', score: 219, pv: ['f3e5', 'g4d1', 'c4f7', 'e8e7', 'c3d5'] }] };
   db.open = { t: Date.now(), k: 'rapid,blitz,daily', games: 287, ok: { 'o:2': 1 }, items: [1, 2, 3, 4, 5, 6, 7].map((i) => ({ ...om, id: 'o:' + i })), habits: [{ color: 'w', vs: '', san: 'e4', n: 90, of: 100 }, { color: 'b', vs: 'e4', san: 'c5', n: 40, of: 60 }] };
@@ -13,6 +13,9 @@ window.LAYOUT = async (only) => {
     const d = w.document, W = w.innerWidth, H = w.innerHeight, say = (t) => out.add(`${W}x${H} ${w.I18N.lang} ${name}: ${t}`);
     const tag = (e) => `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}${e.dataset.a ? '[' + e.dataset.a + ']' : ''}.${String(e.className.baseVal ?? e.className).split(' ')[0]} "${(e.textContent || '').trim().slice(0, 18)}"`;
     if (d.documentElement.scrollWidth > W + 1) say(`page wider by ${d.documentElement.scrollWidth - W}`);
+    // כפתורים בסרגל העליון שעולים זה על זה
+    const nb = [...d.querySelectorAll('.nav button')].map((e) => [e, e.getBoundingClientRect()]).filter(([, r]) => r.width);
+    nb.forEach(([a, x], i) => nb.slice(i + 1).forEach(([b, y]) => { if (Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 1) say(`nav overlap ${tag(a)} ${tag(b)}`); }));
     const play = d.querySelector('.play');
     for (const e of d.querySelectorAll('button,a,input:not([type=checkbox]),textarea,h1,h2,p,.boardwrap')) {
       const r = e.getBoundingClientRect(); if (!r.width || e.closest('details:not([open])') && e.tagName !== 'SUMMARY') continue;

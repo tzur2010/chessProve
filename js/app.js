@@ -61,7 +61,7 @@
   }
   let db;
   // שמירה בחשבון (sync.js). changed: הגיעו נתונים ממכשיר אחר
-  const cloud = Sync.start({ db: () => db, user: () => prefs.user, posOf: (id) => (db.puzzles[id] ? posKey(db.puzzles[id]) : ''), save: () => save(), changed: () => { if (['home', 'progress', 'opening', 'account'].includes(view)) render(); } });
+  const cloud = Sync.start({ db: () => db, user: () => prefs.user, posOf: (id) => (db.puzzles[id] ? posKey(db.puzzles[id]) : ''), save: () => save(), changed: () => { if (['home', 'progress', 'opening', 'account'].includes(view)) render(); else paintRank(); } });
   function loadDb() {
     db = Object.assign({ puzzles: {}, done: {}, res: {}, fav: {}, played: {}, kpi: { sessions: [], first: [] } }, prefs.user ? read(dbKey(), {}) : {});
     if (db.open) db.open.items = db.open.items.filter(Openings.isMistake); // רשימה שנשמרה לפני שהוצאנו אי-דיוקים
@@ -126,7 +126,25 @@
       <div class="links">${link('home', T.home, 'wide')}${link('mistake', T.mistakes)}${link('brilliant', T.brilliants)}${link('fav', T.favs, 'wide')}${link('weak', T.weak, 'weak')}${link('opening', T.op, 'weak')}</div>
       <button class="nl lang" data-a="lang" lang="${code}" aria-label="${long}"><span class="long">${long}</span><span class="short">${short}</span></button>
       <button class="icon" data-nav="settings" aria-label="${T.set}" title="${T.set}" ${view === 'settings' ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" width="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button>
-      <button class="icon" data-nav="account" aria-label="${Account.me ? T.account : T.signin}" ${view === 'account' ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></button>`;
+      <button class="icon ${prefs.user ? 'me' : ''}" id="me" data-nav="account" aria-label="${Account.me ? T.account : T.signin}" ${view === 'account' ? 'aria-current="page"' : ''}>${prefs.user ? '' : '<svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>'}</button>`;
+    paintRank();
+  }
+  // הדרגה וההתקדמות נמצאות תמיד למעלה, על כפתור הפרופיל: ציור, טבעת שמתמלאת ומספר
+  function paintRank() {
+    const e = document.getElementById('me'); if (!e || !prefs.user) return;
+    const n = solvedN(), r = Looks.rank(n), text = `${T.ranks[r.i]}. ${r.next ? T.rkNext(n, r.next) : T.rkTop(n)}`;
+    e.innerHTML = `<span class="ring"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><circle class="on" cx="20" cy="20" r="18" pathLength="100" stroke-dasharray="${Math.round(r.f * 100)} 100"/></svg>${Looks.rankSvg(r.i)}</span><bdi class="num">${n}${r.next ? '/' + r.next : ''}</bdi>`;
+    e.title = text; e.setAttribute('aria-label', `${Account.me ? T.account : T.signin}. ${text}`);
+  }
+  // חלון שקופץ כשעולים דרגה. ההדגמה של החידה מחכה עד שסוגרים אותו (auto)
+  let afterUp = null;
+  function rankUp(i) {
+    const d = document.createElement('dialog'); d.className = 'rankup'; d.dir = T.dir;
+    d.innerHTML = `<div class="bits" aria-hidden="true">${Array.from({ length: 18 }, (_, k) => `<i style="--x:${(k * 37) % 100}%;--d:${(k * 13) % 9 / 10}s;--c:var(--${['great', 'best', 'brilliant', 'excellent'][k % 4]})"></i>`).join('')}</div>${Looks.rankSvg(i)}<p>${T.upT(i + 1)}</p><h2>${T.ranks[i]}</h2><p>${T.upP}</p><button class="btn main">${T.upGo}</button>`;
+    d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('button')) d.close ? d.close() : d.dispatchEvent(new Event('close')); });
+    d.addEventListener('close', () => { d.remove(); const f = afterUp; afterUp = null; if (f) f(); });
+    document.body.append(d); d.showModal ? d.showModal() : d.setAttribute('open', '');
+    Sound.good();
   }
   function navTo(id) {
     if (id === 'account') return go(Account.me ? 'account' : 'signin');
@@ -360,7 +378,8 @@
   const solvedN = () => Object.values(db.res).filter((r) => r.solved).length;
   function rankHtml() {
     const n = solvedN(), r = Looks.rank(n);
-    return `<section class="rkcard">${Looks.rankSvg(r.i)}<div><p class="hintp">${T.rkNo(r.i + 1)}</p><h2>${T.ranks[r.i]}</h2><div class="track"><i style="transform:scaleX(${r.f})"></i></div><p class="hintp">${r.next ? T.rkNext(n, r.next) : T.rkTop(n)}</p></div></section>`;
+    return `<section class="rkcard">${Looks.rankSvg(r.i)}<div><p class="hintp">${T.rkNo(r.i + 1)}</p><h2>${T.ranks[r.i]}</h2><div class="track"><i style="transform:scaleX(${r.f})"></i></div><p class="hintp">${r.next ? T.rkNext(n, r.next) : T.rkTop(n)}</p></div></section>
+      <section><h2>${T.titles}</h2><ul class="titles">${T.ranks.slice(0, r.i + 1).map((t, i) => `<li>${Looks.rankSvg(i)}<span>${t}</span></li>`).reverse().join('')}</ul></section>`;
   }
   function settingsHtml() {
     const cur = { board: Looks.pick(Looks.BOARDS, prefs.board), pieces: Looks.pieces, bg: Looks.pick(Looks.BGS, prefs.bg) }, P = Board.pieceSvg;
@@ -501,7 +520,7 @@
   }
   const badge = (sq, g) => ({ sq, cls: g, text: ICON[g] });
   // f מחזירה [תוכן, כפתורים, תוספת]. נשמרת כדי לצייר שוב בהחלפת שפה
-  function panel(f) { S.panel = f; const [h, acts, extra] = f(); $('#panel').innerHTML = `<div class="msg">${S.up ? `<p class="up" role="status">${Looks.rankSvg(S.up)}<span>${T.rkUp(T.ranks[S.up])}</span></p>` : ''}${h}</div>${extra || ''}<div class="acts">${acts}</div>`; }
+  function panel(f) { S.panel = f; const [h, acts, extra] = f(); $('#panel').innerHTML = `<div class="msg">${h}</div>${extra || ''}<div class="acts">${acts}</div>`; }
   function repaint() {
     panel(S.panel); setEval(S.ev);
     const x = $('.btn.auto'); if (x) x.classList.remove('auto');
@@ -510,7 +529,7 @@
 
   function loadPuzzle(p) {
     clearTimers(); if (S.mode === 'trial') tried[p.id] = 1;
-    Object.assign(S, { p, seen: { ...S.seen, [p.id]: 1 }, hints: 0, tries: 0, last: null, pev: {}, an: {}, x: null, solvedNow: false, up: 0, playing: false, graded: false, again: !!db.srs[p.id] });
+    Object.assign(S, { p, seen: { ...S.seen, [p.id]: 1 }, hints: 0, tries: 0, last: null, pev: {}, an: {}, x: null, solvedNow: false, playing: false, graded: false, again: !!db.srs[p.id] });
     paintCtx();
     solveState(true);
   }
@@ -573,7 +592,7 @@
     if (S.p.open) { if (ok) { db.open.ok[S.p.id] = 1; save(); } S.graded = true; return; }
     const id = S.p.id, was = db.res[id];
     const r = db.res[id] = was || { grade, firstTry: ok && !S.hints, hints: S.hints, solved: false };
-    if (ok && !r.solved) { r.solved = true; r.at = Date.now(); markSession().solved++; const n = solvedN(), up = Looks.rankOf(n); if (up > Looks.rankOf(n - 1)) S.up = up; } if (ok) paintCtx();
+    if (ok && !r.solved) { r.solved = true; r.at = Date.now(); markSession().solved++; const n = solvedN(), up = Looks.rankOf(n); paintRank(); if (up > Looks.rankOf(n - 1)) setTimeout(rankUp, 700, up); } if (ok) paintCtx();
     if (!S.graded) { S.graded = true; if (Training.answer(db, id, ok && !S.hints, Training.today())) Stats.daily(); }
     save();
   }
@@ -624,7 +643,8 @@
   }
   function auto(ms) {
     const run = S.run, x = $('.btn.auto'); if (x) x.style.setProperty('--t', ms + 'ms');
-    S.timer = setTimeout(() => { if (S && S.run === run) (S.p.open ? good : proof)(); }, ms);
+    const play = () => { if (S && S.run === run) document.querySelector('.rankup') ? afterUp = play : (S.p.open ? good : proof)(); };
+    S.timer = setTimeout(play, ms);
   }
   const sacText = () => { const s = S.p.sac; return s ? T.sacOf(T.piece[s.piece][0]) : ''; };
 
